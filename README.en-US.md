@@ -2,6 +2,10 @@
 
 **English** | [中文](./README.md)
 
+
+[![Last Commit](https://img.shields.io/github/last-commit/tx7do/go-wind-toolkit?style=flat-square)](https://github.com/tx7do/go-wind-toolkit/commits/main)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square)](https://makeapullrequest.com)
+
 An **all-in-one toolkit** for the Go-Kratos microservice ecosystem, featuring scaffolding, automated code generation, development aids, ops tools, a CLI, and a visual desktop client.
 
 ## Project Structure
