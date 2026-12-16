@@ -11,6 +11,7 @@
 - **トランスポート抽象化** — `ClientTransport` 抽象インターフェースにより、任意の HTTP クライアント実装（package:http、dio など）をサポート
 - **ストリーミングサポート** — サーバーストリーミング RPC は SSE に、双方向ストリーミング RPC は WebSocket にマッピング
 - **完全なデータモデル** — `fromJson`、`toJson`、`toString`、`==`、`hashCode`、`copyWith` を自動生成
+- **64 ビット整数は String にマッピング** — int64/uint64/fixed64/sfixed64/sint64 はそのまま `String` にマッピングされます(proto3 JSON は文字列形式。flutter web の JS number 53 ビット精度問題を回避。protoc-gen-typescript-http・go-wind-admin と同じ口径)。JSON デコードは `"123"` と `123` の両方を受け付け、バイナリ wire は境界で `int.parse`/`toString` 変換します。`Int64Value`/`UInt64Value` wrapper は従来どおり `int` のまま。
 - **バイナリ proto コーデック** — 各メッセージクラスは `writeToBuffer()` / `fromBuffer()` をネイティブ生成します（出力ルートに自己完結型の `proto_wire.dart` ランタイムを併生成、サードパーティ依存ゼロ）。enum クラスは `wire` 値と `fromWire()` を持ちます。対応範囲: スカラー、enum、ネスト、repeated（packed の読み書きは単一値を許容）、map、bytes（base64）、Timestamp、Duration、FieldMask、Empty、ラッパー系。Any/Struct/Value/ListValue および google.type.* は `UnsupportedError` を送出します
 - **Well-known 型マッピング** — `google.protobuf.Timestamp` などの Well-known 型を Dart ネイティブ型に自動マッピング
 - **クロスパッケージ参照** — protobuf パッケージ間の型参照は PascalCase プレフィックスを使用（例: `EinrideExampleSyntaxV1Message`）

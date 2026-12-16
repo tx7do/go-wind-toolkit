@@ -12,6 +12,7 @@
 - **流式支持** — 服务端流式 RPC 映射为 SSE，双向流式 RPC 映射为 WebSocket
 - **HttpBody 下载流** — `google.api.HttpBody` 元素的服务端流式 RPC 映射为 `Stream<Uint8List>` 原始字节块（`byteStream()`），与 protoc-gen-go-http 服务端契约对齐
 - **完整的数据模型** — 自动生成 `fromJson`、`toJson`、`toString`、`==`、`hashCode`、`copyWith`
+- **64 位整型映射为 String** — int64/uint64/fixed64/sfixed64/sint64 直接映射为 `String`(proto3 JSON 本就是字符串形态,规避 flutter web 平台 JS number 53 位精度丢真,口径与 protoc-gen-typescript-http、go-wind-admin 一致);JSON 解码同时接受 `"123"` 与 `123`;二进制 wire 编解码在边界做 `int.parse`/`toString` 转换,经 Dart 有符号 int 承载,`uint64 > 2^63-1` 的值 wire 层不可表示(与 String 化前一致);`Int64Value`/`UInt64Value` wrapper 保持 `int` 不变
 - **二进制 proto 编解码** — 每个消息类原生生成 `writeToBuffer()` / `fromBuffer()`（配套输出根目录自包含的 `proto_wire.dart` 运行时，零第三方依赖），枚举类带 `wire` 数值与 `fromWire()`；支持标量/枚举/嵌套/repeated（packed 读写兼容单值）/map/bytes(base64)/Timestamp/Duration/FieldMask/Empty/wrapper 系列，Any/Struct/Value/ListValue 及 google.type.* 抛 UnsupportedError
 - **Well-known 类型映射** — 自动将 `google.protobuf.Timestamp` 等 Well-known 类型映射为 Dart 原生类型
 - **跨包引用** — 跨 protobuf 包的类型引用使用 PascalCase 前缀（如 `EinrideExampleSyntaxV1Message`）

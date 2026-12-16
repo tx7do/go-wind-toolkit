@@ -17,7 +17,9 @@ import (
 //   - static X _readFrom(r)       —— 字段循环 + 按 fieldNumber 分发
 //
 // plain 类字段全部可空，null 即 proto3 字段缺位，语义与 optional 对齐。
-// 64 位整型在 flutter web 上受 JS number 精度限制（与 JSON 表示同病）。
+// 直接 64 位整型字段 Dart 侧承载为 String(与 JSON 口径一致,规避 flutter
+// web 的 JS number 精度问题),二进制编解码在读/写边界做 toString/int.parse
+// 转换;Int64Value/UInt64Value wrapper 仍是 int,直进直出。
 
 // wireField 返回按字段号升序的字段列表（wire 编解码的发射顺序）。
 func wireFields(message protoreflect.MessageDescriptor) []protoreflect.FieldDescriptor {
@@ -89,10 +91,12 @@ func wireWriteStmts(pkg protoreflect.FullName, field protoreflect.FieldDescripto
 				" // " + enumName)
 		default:
 			if m := wirePackedWriter(field.Kind()); m != "" {
-				if field.Kind() == protoreflect.FloatKind || field.Kind() == protoreflect.DoubleKind {
-					return guard("w." + m + "(" + fmt.Sprint(n) + ", f" + fmt.Sprint(n) + ");")
+				listExpr := "f" + fmt.Sprint(n)
+				if isInt64StringKind(field.Kind()) {
+					// Dart 侧 List<String> → wire 需要的 List<int>。
+					listExpr += ".map(int.parse).toList()"
 				}
-				return guard("w." + m + "(" + fmt.Sprint(n) + ", f" + fmt.Sprint(n) + ");")
+				return guard("w." + m + "(" + fmt.Sprint(n) + ", " + listExpr + ");")
 			}
 			// 不支持的打包列表：仅在字段实际出现时抛错，缺位时其余字段仍可编码。
 			return guard("throw UnsupportedError('dart-http wire: list field " + string(field.FullName()) + "');")
@@ -120,7 +124,12 @@ func wireWriteStmts(pkg protoreflect.FullName, field protoreflect.FieldDescripto
 				// 不支持的字段：仅在字段实际出现时抛错，缺位时其余字段仍可编码。
 				return guard("throw UnsupportedError('dart-http wire: field " + string(field.FullName()) + "');")
 			}
-			return guard("w." + m + "(" + fmt.Sprint(n) + ", f" + fmt.Sprint(n) + ");")
+			valExpr := "f" + fmt.Sprint(n)
+			if isInt64StringKind(field.Kind()) {
+				// Dart 侧 String → wire 需要的 int。
+				valExpr = "int.parse(" + valExpr + ")"
+			}
+			return guard("w." + m + "(" + fmt.Sprint(n) + ", " + valExpr + ");")
 		}
 	}
 }
@@ -170,7 +179,12 @@ func wireReadCaseStmts(pkg protoreflect.FullName, field protoreflect.FieldDescri
 				if m == "" {
 					body = []string{"r.skip();"}
 				} else {
-					body = []string{"m." + fname + " = r." + m + ";"}
+					expr := "r." + m
+					if isInt64StringKind(field.Kind()) {
+						// wire 读出的 List<int> → Dart 侧 List<String>。
+						expr += ".map((e) => e.toString()).toList()"
+					}
+					body = []string{"m." + fname + " = " + expr + ";"}
 				}
 			}
 		}
@@ -202,7 +216,12 @@ func wireReadCaseStmts(pkg protoreflect.FullName, field protoreflect.FieldDescri
 			if m == "" {
 				body = []string{"r.skip();"}
 			} else {
-				body = []string{"m." + fname + " = r." + m + ";"}
+				expr := "r." + m
+				if isInt64StringKind(field.Kind()) {
+					// wire 读出的 int → Dart 侧 String。
+					expr += ".toString()"
+				}
+				body = []string{"m." + fname + " = " + expr + ";"}
 			}
 		}
 	}
@@ -258,7 +277,12 @@ func wireMapWriteStmts(pkg protoreflect.FullName, field protoreflect.FieldDescri
 		if vm == "" {
 			return wireGuard(n, fname, "throw UnsupportedError('dart-http wire: map value "+string(field.FullName())+"');")
 		}
-		setValue = "ew." + vm + "(2, v);"
+		valExpr := "v"
+		if isInt64StringKind(field.MapValue().Kind()) {
+			// Dart 侧 String 值 → wire 需要的 int。
+			valExpr = "int.parse(v)"
+		}
+		setValue = "ew." + vm + "(2, " + valExpr + ");"
 	}
 
 	return []string{
@@ -311,6 +335,10 @@ func wireMapReadBody(pkg protoreflect.FullName, field protoreflect.FieldDescript
 		}
 		valDecl = valType.Name + "?"
 		valRead = "v = er." + vm + ";"
+		if isInt64StringKind(field.MapValue().Kind()) {
+			// wire 读出的 int → Dart 侧 String。
+			valRead = "v = er." + vm + ".toString();"
+		}
 	}
 
 	return []string{
@@ -334,6 +362,18 @@ func wireMapReadBody(pkg protoreflect.FullName, field protoreflect.FieldDescript
 		"  (m." + fname + " ??= {})[k] = v;",
 		"}",
 	}
+}
+
+// isInt64StringKind 64 位整型 kind:Dart 侧承载类型为 String(见
+// plugin.isInt64StringField),二进制编解码需在边界做 int.parse/toString。
+func isInt64StringKind(kind protoreflect.Kind) bool {
+	switch kind {
+	case protoreflect.Int64Kind, protoreflect.Uint64Kind,
+		protoreflect.Fixed64Kind, protoreflect.Sfixed64Kind,
+		protoreflect.Sint64Kind:
+		return true
+	}
+	return false
 }
 
 // wireScalarWriter 标量字段（含 bytes 的 base64 语义）写出方法名。

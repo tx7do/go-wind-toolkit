@@ -222,7 +222,12 @@ func fromJsonExpr(pkg protoreflect.FullName, field protoreflect.FieldDescriptor)
 		case categoryEnum:
 			return "(json[" + jsonKey + "] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, " + valType.Name + ".fromString(v as String)))"
 		default:
+			if isInt64StringField(field.MapValue()) {
+				// 直接 64 位标量:Dart 侧 String,JSON 的 "123"/123 都归一为 "123"。
+				return "(json[" + jsonKey + "] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v.toString()))"
+			}
 			if isInt64Field(field.MapValue()) {
+				// Int64Value/UInt64Value wrapper:Dart 侧仍是 int。
 				return "(json[" + jsonKey + "] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, int.parse(v.toString())))"
 			}
 			if valType.Name == "double" {
@@ -243,6 +248,9 @@ func fromJsonExpr(pkg protoreflect.FullName, field protoreflect.FieldDescriptor)
 		case categoryEnum:
 			return "(json[" + jsonKey + "] as List<dynamic>?)?.map((e) => " + valType.Name + ".fromString(e as String)).toList()"
 		default:
+			if isInt64StringField(field) {
+				return "(json[" + jsonKey + "] as List<dynamic>?)?.map((e) => e.toString()).toList()"
+			}
 			if isInt64Field(field) {
 				return "(json[" + jsonKey + "] as List<dynamic>?)?.map((e) => int.parse(e.toString())).toList()"
 			}
@@ -264,6 +272,9 @@ func fromJsonExpr(pkg protoreflect.FullName, field protoreflect.FieldDescriptor)
 		case categoryEnum:
 			return "json[" + jsonKey + "] != null ? " + fieldType.Name + ".fromString(json[" + jsonKey + "] as String) : null"
 		default:
+			if isInt64StringField(field) {
+				return "json[" + jsonKey + "] != null ? json[" + jsonKey + "].toString() : null"
+			}
 			if isInt64Field(field) {
 				return "json[" + jsonKey + "] != null ? int.parse(json[" + jsonKey + "].toString()) : null"
 			}
@@ -296,7 +307,9 @@ func toJsonStmt(field protoreflect.FieldDescriptor) []string {
 				"if (" + fname + " != null) json[" + jsonKey + "] = " + fname + "!.map((k, v) => MapEntry(k, v.value));",
 			}
 		default:
-			if isInt64Field(field.MapValue()) {
+			// 仅 Int64Value/UInt64Value wrapper(Dart int)需要显式转字符串;
+			// 直接 64 位标量已是 String,走默认直出。
+			if field.MapValue().Kind() == protoreflect.MessageKind && isInt64Field(field.MapValue()) {
 				return []string{
 					"if (" + fname + " != null) json[" + jsonKey + "] = " + fname + "!.map((k, v) => MapEntry(k, v.toString()));",
 				}
@@ -318,7 +331,7 @@ func toJsonStmt(field protoreflect.FieldDescriptor) []string {
 				"if (" + fname + " != null) json[" + jsonKey + "] = " + fname + "!.map((e) => e.value).toList();",
 			}
 		default:
-			if isInt64Field(field) {
+			if field.Kind() == protoreflect.MessageKind && isInt64Field(field) {
 				return []string{
 					"if (" + fname + " != null) json[" + jsonKey + "] = " + fname + "!.map((e) => e.toString()).toList();",
 				}
@@ -340,7 +353,7 @@ func toJsonStmt(field protoreflect.FieldDescriptor) []string {
 				"if (" + fname + " != null) json[" + jsonKey + "] = " + fname + "!.value;",
 			}
 		default:
-			if isInt64Field(field) {
+			if field.Kind() == protoreflect.MessageKind && isInt64Field(field) {
 				return []string{
 					"if (" + fname + " != null) json[" + jsonKey + "] = " + fname + ".toString();",
 				}

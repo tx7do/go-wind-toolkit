@@ -61,17 +61,23 @@ func namedTypeFromField(pkg protoreflect.FullName, field protoreflect.FieldDescr
 		return Type{IsNamed: true, Name: "String"} // base64 encoded in JSON
 	case protoreflect.BoolKind:
 		return Type{IsNamed: true, Name: "bool"}
+	// 64 位整型在 proto3 JSON 中序列化为字符串(Dart VM int 是 64 位,但
+	// flutter web 平台受 JS number 53 位精度限制,uint64 ID 以 int 承载会
+	// 静默失真),因此直接映射为 String,与线上格式一致——口径对齐
+	// protoc-gen-typescript-http 与 go-wind-admin。
+	case
+		protoreflect.Int64Kind,
+		protoreflect.Uint64Kind,
+		protoreflect.Fixed64Kind,
+		protoreflect.Sfixed64Kind,
+		protoreflect.Sint64Kind:
+		return Type{IsNamed: true, Name: "String"}
 	case
 		protoreflect.Int32Kind,
-		protoreflect.Int64Kind,
 		protoreflect.Uint32Kind,
-		protoreflect.Uint64Kind,
 		protoreflect.Fixed32Kind,
-		protoreflect.Fixed64Kind,
 		protoreflect.Sfixed32Kind,
-		protoreflect.Sfixed64Kind,
-		protoreflect.Sint32Kind,
-		protoreflect.Sint64Kind:
+		protoreflect.Sint32Kind:
 		return Type{IsNamed: true, Name: "int"}
 	case protoreflect.DoubleKind, protoreflect.FloatKind:
 		return Type{IsNamed: true, Name: "double"}
@@ -95,10 +101,25 @@ func typeFromMessage(pkg protoreflect.FullName, message protoreflect.MessageDesc
 	return Type{IsNamed: true, Name: scopedDescriptorTypeName(pkg, message)}
 }
 
-// isInt64Field returns true if the field is a 64-bit integer type.
-// In proto3 JSON encoding, int64/uint64/sint64/fixed64/sfixed64 and the
-// well-known wrappers Int64Value/UInt64Value are represented as JSON strings
-// to avoid precision loss, so deserialization must accept both String and int.
+// isInt64StringField 直接 64 位整型标量字段——Dart 侧承载类型为 String
+// (见 namedTypeFromField)。不含 Int64Value/UInt64Value wrapper:wrapper
+// 保持 int 口径,与 protoc-gen-typescript-http 一致。
+func isInt64StringField(field protoreflect.FieldDescriptor) bool {
+	switch field.Kind() {
+	case protoreflect.Int64Kind, protoreflect.Uint64Kind,
+		protoreflect.Fixed64Kind, protoreflect.Sfixed64Kind,
+		protoreflect.Sint64Kind:
+		return true
+	}
+	return false
+}
+
+// isInt64Field returns true if the field is a 64-bit integer type or the
+// well-known Int64Value/UInt64Value wrapper.
+// In proto3 JSON encoding these are represented as JSON strings to avoid
+// precision loss, so deserialization must accept both String and int.
+// 直接 64 位标量走 isInt64StringField 的 String 通道;本函数现仅剩 wrapper
+// 分支在 JSON 层被消费(wrapper 的 Dart 类型仍是 int,需 int.parse)。
 func isInt64Field(field protoreflect.FieldDescriptor) bool {
 	switch field.Kind() {
 	case protoreflect.Int64Kind, protoreflect.Uint64Kind,
