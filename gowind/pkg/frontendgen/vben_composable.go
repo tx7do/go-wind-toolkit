@@ -31,6 +31,14 @@ func vbenComposableCode(service *ParsedService, serviceName string) string {
 	}
 
 	var sb strings.Builder
+
+	// 枚举/布尔展示助手:页面 slot 与抽屉选项引用的 statusToColor/enableBoolList
+	// 等符号由本文件导出,import 与声明同源。
+	helperPlan := planEnumHelpers(service.Fields)
+	if helperImports := enumHelperImports(helperPlan, FrameworkVueVben); helperImports != "" {
+		sb.WriteString(helperImports)
+	}
+
 	sb.WriteString("import type {\n")
 	for _, imp := range typeImports {
 		sb.WriteString("  " + imp + ",\n")
@@ -130,11 +138,11 @@ export function useUpdate` + modelPascal + `(
   options?: UseMutationOptions<
     object,
     Error,
-    { id: number; values: Record<string, any> }
+    { id: string; values: Record<string, any> }
   >,
 ) {
   return useMutation({
-    mutationFn: ({ id, values }: { id: number; values: Record<string, any> }) =>
+    mutationFn: ({ id, values }: { id: string; values: Record<string, any> }) =>
       ` + client + `.Update({
         id,
         data: { ...values } as any,
@@ -162,6 +170,8 @@ export function useUpdate` + modelPascal + `(
 }
 `)
 	}
+
+	sb.WriteString(enumHelperBlock(helperPlan, FrameworkVueVben))
 
 	return sb.String()
 }

@@ -9,13 +9,17 @@ import { LucideFilePenLine, LucideTrash2 } from '@vben/icons';
 import { notification } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { type auditservicev1_ApiAuditLog as ApiAuditLog } from '#/api';
+import TableActions from '#/components/TableActions.vue';
+import type { TableAction } from '#/components/TableActions.vue';
+import TableAddButton from '#/components/TableAddButton.vue';
+import TableExportButton from '#/components/TableExportButton.vue';
+import { type auditservicev1_ApiAuditLog as ApiAuditLog } from '#/api/composables/api-audit-log';
 import {
   fetchListApiAuditLogs,
   PaginationQuery,
   enableBoolToColor,
   enableBoolToName,
-} from '#/api';
+} from '#/api/composables/api-audit-log';
 import { $t } from '#/locales';
 
 import ApiAuditLogDrawer from './api-audit-log-drawer.vue';
@@ -146,7 +150,7 @@ const gridOptions: VxeGridProps<ApiAuditLog> = {
       field: 'action',
       fixed: 'right',
       slots: { default: 'action' },
-      width: 90,
+      width: 140,
     },
   ],
 };
@@ -180,15 +184,30 @@ function handleCreate() {
 function handleEdit(row: any) {
   openDrawer(false, row);
 }
+
+/* 操作列描述符:编辑行内、删除 Popconfirm 确认(≤3 个全行内,定式由 TableActions 统一执行) */
+function buildRowActions(): TableAction[] {
+  return [
+    {
+      key: 'edit',
+      label: $t('common.edit'),
+      icon: h(LucideFilePenLine),
+      onClick: handleEdit,
+    },
+  ];
+}
+
+/* 导出取数:导出按钮按页拉全量当前查询结果 */
+const exportFetcher = (page: number, pageSize: number) =>
+  fetchListApiAuditLogs(new PaginationQuery({ paging: { page, pageSize } }));
 </script>
 
 <template>
   <Page auto-content-height>
-    <Grid :table-title="$t('menu.log.api_audit_log.apiAuditLog')">
+    <Grid :table-title="$t('menu.log.apiAuditLog')">
       <template #toolbar-tools>
-        <a-button class="mr-2" type="primary" @click="handleCreate">
-          {{ $t('page.apiAuditLog.button.create') }}
-        </a-button>
+        <TableExportButton :fetcher="exportFetcher" :columns="gridOptions.columns" filename="apiAuditLogs" />
+        <TableAddButton @click="handleCreate" />
       </template>
       <template #isSuccess="{ row }">
         <a-tag :color="enableBoolToColor(row.isSuccess)">
@@ -196,23 +215,7 @@ function handleEdit(row: any) {
         </a-tag>
       </template>
       <template #action="{ row }">
-        <a-button
-          type="link"
-          :icon="h(LucideFilePenLine)"
-          @click.stop="handleEdit(row)"
-        />
-        <a-popconfirm
-          :cancel-text="$t('ui.button.cancel')"
-          :ok-text="$t('ui.button.ok')"
-          :title="
-            $t('ui.text.do_you_want_delete', {
-              moduleName: $t('page.apiAuditLog.moduleName'),
-            })
-          "
-          @confirm="handleDelete(row)"
-        >
-          <a-button danger type="link" :icon="h(LucideTrash2)" />
-        </a-popconfirm>
+        <TableActions :row="row" :actions="buildRowActions()" />
       </template>
     </Grid>
     <Drawer />

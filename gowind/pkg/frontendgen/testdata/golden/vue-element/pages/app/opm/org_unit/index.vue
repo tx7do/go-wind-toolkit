@@ -20,15 +20,16 @@ import OrgUnitDrawer from "./org-unit-drawer.vue";
 import {
   fetchListOrgUnits,
   useDeleteOrgUnit,
-} from "@/api/composables";
-import { PaginationQuery } from "@/core/transport/rest";
-import { $t } from "@/core/i18n";
+} from "@/api/composables/org-unit";
+import { PaginationQuery } from "@go-wind/admin-core";
+import { $t } from "@go-wind/admin-element";
 const { mutateAsync: deleteOrgUnit } = useDeleteOrgUnit();
 
 const pageRef = ref();
 const drawerRef = ref();
 
 const pageConfig = computed<ProPageConfig>(() => ({
+  skeleton: true,
   search: {
     grid: true,
     fields: [
@@ -54,7 +55,7 @@ const pageConfig = computed<ProPageConfig>(() => ({
   },
 
   table: {
-    listAction: async (query) => {
+    listAction: async (query: any) => {
       const { page, pageSize, ...queryParams } = query;
       const result = await fetchListOrgUnits(
         new PaginationQuery({
@@ -114,7 +115,7 @@ function handleAdd() {
   drawerRef.value?.open();
 }
 
-function handleEdit(row) {
+function handleEdit(row: any) {
   drawerRef.value?.open(row);
 }
 

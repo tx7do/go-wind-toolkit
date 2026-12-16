@@ -1,3 +1,5 @@
+import { computed } from 'vue';
+import { $t } from '@vben/locales';
 import type {
   auditservicev1_GetApiAuditLogRequest,
   auditservicev1_ListApiAuditLogResponse,
@@ -50,3 +52,39 @@ export function useGetApiAuditLog(
   });
 }
 
+
+// ==============================
+// 枚举/布尔展示助手
+// ==============================
+
+// 请求方法 选项与展示助手(admin shared.ts 同款)
+export const requestMethodList = computed(() => [
+  { value: 'GET', label: $t('enum.requestMethod.GET') },
+  { value: 'POST', label: $t('enum.requestMethod.POST') },
+  { value: 'PUT', label: $t('enum.requestMethod.PUT') },
+  { value: 'DELETE', label: $t('enum.requestMethod.DELETE') },
+]);
+
+export function requestMethodToName(requestMethod: 'GET' | 'POST' | 'PUT' | 'DELETE' | undefined) {
+  const matchedItem = requestMethodList.value.find((item) => item.value === requestMethod);
+  return matchedItem ? matchedItem.label : "";
+}
+
+export function requestMethodToColor(requestMethod: 'GET' | 'POST' | 'PUT' | 'DELETE' | undefined): 'default' | 'success' {
+  return requestMethod === 'GET' ? 'success' : 'default';
+}
+
+// 启用/禁用布尔展示助手(admin shared.ts 同款)
+export const enableBoolList = computed(() => [
+  { value: true, label: $t('enum.enable.true') },
+  { value: false, label: $t('enum.enable.false') },
+]);
+
+export function enableBoolToName(enable: boolean | undefined) {
+  const matchedItem = enableBoolList.value.find((item) => item.value === enable);
+  return matchedItem ? matchedItem.label : "";
+}
+
+export function enableBoolToColor(enable: boolean | undefined): 'default' | 'success' {
+  return enable ? 'success' : 'default';
+}

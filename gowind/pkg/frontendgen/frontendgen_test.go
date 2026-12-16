@@ -380,12 +380,24 @@ func TestEnumSymbolNamingIsShared(t *testing.T) {
 		t.Errorf("reactEnumOptionsFn = %q, 期望 %q", got, want)
 	}
 
-	// element 抽屉:模板里的 v-for 与脚本里的 const 声明必须同名
+	// element 抽屉:模板里的 v-for 引用的选项列表,必须由 composable 单源导出、
+	// 抽屉显式导入(旧形态是抽屉内本地 const 声明,与列表页不同源)
 	drawer := elementDrawerCode(mustServiceOf(t, "ApiAuditLogService"))
-	for _, want := range []string{`v-for="item in requestMethodList"`, "const requestMethodList = ["} {
+	for _, want := range []string{
+		`v-for="item in requestMethodList"`,
+		`from "@/api/composables/api-audit-log"`,
+	} {
 		if !strings.Contains(drawer, want) {
 			t.Errorf("抽屉产物缺少 %q", want)
 		}
+	}
+	// composable 必须导出该选项列表(vue computed 形态,admin shared.ts 同款)
+	composable := elementComposableCode(mustServiceOf(t, "ApiAuditLogService"), "admin")
+	if !strings.Contains(composable, "export const requestMethodList = computed(") {
+		t.Error("composable 产物缺少 requestMethodList 导出")
+	}
+	if !strings.Contains(composable, "export const enableBoolList = computed(") {
+		t.Error("composable 产物缺少 enableBoolList 导出")
 	}
 }
 

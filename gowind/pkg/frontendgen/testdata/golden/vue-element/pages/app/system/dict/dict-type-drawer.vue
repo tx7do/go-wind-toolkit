@@ -1,38 +1,43 @@
 <template>
-  <ElDrawer
-    v-model="visible"
-    :title="title"
-    :size="DRAWER_WIDTH"
-    :close-on-click-modal="false"
-    :append-to-body="true"
-    :destroy-on-close="true"
-    @close="handleClose"
+  <ProModal
+    v-model:visible="drawer.visible.value"
+    :close-guard="drawer.guard"
+    :title="drawer.title.value"
+    :config="{
+      component: 'drawer',
+      drawer: { size: drawer.drawerWidth },
+    }"
   >
     <ElForm
       ref="formRef"
-      :model="formData"
+      :model="drawer.formData"
       :rules="formRules"
       label-width="120px"
       class="drawer-form"
     >
-      <!-- 基本信息 -->
-      <ElDivider content-position="left">{{ $t("common.section.basic") }}</ElDivider>
-
       <ElFormItem :label="$t('pages.dictType.code')" prop="code">
         <ElInput
-          v-model="formData.code"
+          v-model="drawer.formData.code"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.dictType.isEnabled')" prop="isEnabled">
-        <ElSwitch v-model="formData.isEnabled" />
+        <ElRadioGroup v-model="drawer.formData.isEnabled">
+          <ElRadioButton
+            v-for="item in enableBoolList"
+            :key="String(item.value)"
+            :value="item.value"
+          >
+            {{ item.label }}
+          </ElRadioButton>
+        </ElRadioGroup>
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.dictType.name')" prop="name">
         <ElInput
-          v-model="formData.name"
+          v-model="drawer.formData.name"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
@@ -40,7 +45,7 @@
 
       <ElFormItem :label="$t('pages.dictType.remark')" prop="remark">
         <ElInput
-          v-model="formData.remark"
+          v-model="drawer.formData.remark"
           type="textarea"
           :rows="3"
           :placeholder="$t('common.placeholder.input')"
@@ -50,42 +55,52 @@
 
       <ElFormItem :label="$t('pages.dictType.sortOrder')" prop="sortOrder">
         <ElInputNumber
-          v-model="formData.sortOrder"
+          v-model="drawer.formData.sortOrder"
           :min="1"
           style="width: 100%"
-          :placeholder="$t('common.placeholder.input')"
         />
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.dictType.status')" prop="status">
-        <ElRadioGroup v-model="formData.status">
-          <ElRadioButton :value="'ON'">{{ $t("enum.status.ON") }}</ElRadioButton>
-          <ElRadioButton :value="'OFF'">{{ $t("enum.status.OFF") }}</ElRadioButton>
+        <ElRadioGroup v-model="drawer.formData.status">
+          <ElRadioButton
+            v-for="item in statusList"
+            :key="String(item.value)"
+            :value="item.value"
+          >
+            {{ item.label }}
+          </ElRadioButton>
         </ElRadioGroup>
       </ElFormItem>
     </ElForm>
 
     <template #footer>
       <div class="drawer-footer">
-        <ElButton @click="handleClose">{{ $t("common.button.cancel") }}</ElButton>
-        <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">
+        <ElButton @click="drawer.guard.requestClose(drawer.close)">{{ $t("common.button.cancel") }}</ElButton>
+        <ElButton
+          type="primary"
+          :loading="drawer.submitLoading.value"
+          @click="drawer.handleSubmit(formRef, () => emit('success'))"
+        >
           {{ $t("common.button.confirm") }}
         </ElButton>
       </div>
     </template>
-  </ElDrawer>
+  </ProModal>
 </template>
 
 <script lang="ts" setup>
-import { computed, reactive, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { ref } from "vue";
 
+import ProModal from "@/components/Pro/ProModal/index.vue";
+import { useDrawerForm } from "@/components/Pro/composables/useDrawerForm";
 import {
+  enableBoolList,
+  statusList,
   useCreateDictType,
   useUpdateDictType,
-} from "@/api/composables";
-import { $t } from "@/core/i18n";
-import { DRAWER_WIDTH } from "@/constants";
+} from "@/api/composables/dict-type";
+import { $t } from "@go-wind/admin-element";
 
 const emit = defineEmits<{
   success: [];
@@ -93,119 +108,55 @@ const emit = defineEmits<{
 const { mutateAsync: createDictType } = useCreateDictType();
 const { mutateAsync: updateDictType } = useUpdateDictType();
 
-const visible = ref(false);
-const submitLoading = ref(false);
-const isCreate = ref(true);
-const currentId = ref<number>();
 const formRef = ref();
 
-// 表单数据
-const formData = reactive({
-  code: "",
-  isEnabled: true,
-  name: "",
-  remark: "",
-  sortOrder: 1,
-  status: "",
+const drawer = useDrawerForm({
+  moduleKey: "pages.dictType.moduleName",
+  defaults: {
+    code: "",
+    isEnabled: true,
+    name: "",
+    remark: "",
+    sortOrder: 1,
+    status: "ON",
+  },
+  createFn: createDictType,
+  updateFn: (id, values) => updateDictType({ id, values }),
 });
 
 // 表单验证规则
 const formRules = {
   code: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
   name: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
-  status: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
+  status: [{ required: true, message: $t("common.validation.required"), trigger: "change" }],
 };
 
-// 标题
-const title = computed(() =>
-  isCreate.value
-    ? $t("common.modal.create", { moduleName: $t("pages.dictType.moduleName") })
-    : $t("common.modal.update", { moduleName: $t("pages.dictType.moduleName") })
-);
-
-// 打开抽屉
-function open(row?) {
-  visible.value = true;
-
-  if (row) {
-    // 编辑模式
-    isCreate.value = false;
-    currentId.value = row.id;
-    Object.assign(formData, row);
-  } else {
-    // 创建模式
-    isCreate.value = true;
-    currentId.value = undefined;
-    resetForm();
-  }
+// 包装 open:编辑模式下显式回填表单声明字段(避免 useDrawerForm 默认不回填
+// 导致编辑态空白;也避免把 id/createdAt 等不可变字段拷进 formData)
+function open(data?: { create?: boolean; row?: any }) {
+  drawer.open(data, (row: any) => {
+    if (!row) return;
+    drawer.formData.code = row.code ?? "";
+    drawer.formData.isEnabled = row.isEnabled ?? true;
+    drawer.formData.name = row.name ?? "";
+    drawer.formData.remark = row.remark ?? "";
+    drawer.formData.sortOrder = row.sortOrder ?? 1;
+    drawer.formData.status = row.status ?? "ON";
+  });
 }
 
-// 关闭抽屉
-function handleClose() {
-  visible.value = false;
-  resetForm();
-}
-
-// 重置表单
-function resetForm() {
-  formData.code = "";
-  formData.isEnabled = true;
-  formData.name = "";
-  formData.remark = "";
-  formData.sortOrder = 1;
-  formData.status = "";
-
-  formRef.value?.clearValidate();
-}
-
-// 提交表单
-async function handleSubmit() {
-  if (!formRef.value) return;
-
-  try {
-    await formRef.value.validate();
-    submitLoading.value = true;
-
-    const values = { ...formData };
-
-    if (isCreate.value) {
-      await createDictType(values);
-      ElMessage.success($t("common.notification.createSuccess"));
-    } else {
-      await updateDictType({ id: currentId.value!, values });
-      ElMessage.success($t("common.notification.updateSuccess"));
-    }
-
-    emit("success");
-    handleClose();
-  } catch (error) {
-    if (error !== false) {
-      // 不是验证错误
-      ElMessage.error(
-        isCreate.value
-          ? $t("common.notification.createFailed")
-          : $t("common.notification.updateFailed")
-      );
-    }
-  } finally {
-    submitLoading.value = false;
-  }
-}
-
-// 暴露方法给父组件
-defineExpose({
-  open,
-});
+// 暴露方法
+defineExpose({ open });
 </script>
 
 <style lang="scss" scoped>
 .drawer-form {
-  padding-right: 10px;
+  padding-right: 12px;
 }
 
 .drawer-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 12px;
 }
 </style>

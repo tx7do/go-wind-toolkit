@@ -2,8 +2,8 @@
   "moduleName": "OrgUnit",
   "leader": "Leader",
   "name": "Organization Name",
-  "parent_id": "Parent Organization",
-  "sort_order": "Sort Order",
+  "parentId": "Parent Organization",
+  "sortOrder": "Sort Order",
   "button": {
     "create": "Create OrgUnit",
     "update": "Update OrgUnit"

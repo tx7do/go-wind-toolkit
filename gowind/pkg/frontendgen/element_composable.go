@@ -18,6 +18,13 @@ func elementComposableCode(service *ParsedService, serviceName string) string {
 
 	var sb strings.Builder
 
+	// 枚举/布尔展示助手:页面 slot 与抽屉选项引用的 statusToName/enableBoolList
+	// 等符号由本文件导出,import 与声明同源。
+	helperPlan := planEnumHelpers(service.Fields)
+	if helperImports := enumHelperImports(helperPlan, FrameworkVueElement); helperImports != "" {
+		sb.WriteString(helperImports)
+	}
+
 	sb.WriteString(`import {
   useMutation,
   type UseMutationOptions,
@@ -121,10 +128,10 @@ function flattenMaskKeys(values: Record<string, any>): string[] {
 }
 
 export function useUpdate` + modelPascal + `(
-  options?: UseMutationOptions<{}, Error, { id: number; values: Record<string, any> }>
+  options?: UseMutationOptions<{}, Error, { id: string; values: Record<string, any> }>
 ) {
   return useMutation({
-    mutationFn: ({ id, values }: { id: number; values: Record<string, any> }) =>
+    mutationFn: ({ id, values }: { id: string; values: Record<string, any> }) =>
       ` + client + `.Update({
         id,
         data: { ...values } as any,
@@ -148,6 +155,8 @@ export function useDelete` + modelPascal + `(
 }
 `)
 	}
+
+	sb.WriteString(enumHelperBlock(helperPlan, FrameworkVueElement))
 
 	return sb.String()
 }

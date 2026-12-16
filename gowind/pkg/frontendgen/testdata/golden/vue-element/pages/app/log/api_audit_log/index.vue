@@ -2,8 +2,8 @@
   <div class="app-container h-full flex flex-1 flex-col">
     <ProPage ref="pageRef" :config="pageConfig" @add="handleAdd" @edit="handleEdit">
       <!-- 是否成功 -->
-      <template #isSuccess="scope">
-        <ElTag size="small" :type="scope.row.isSuccess ? 'success' : 'info'" effect="plain">
+      <template #isSuccess="scope: any">
+        <ElTag size="small" :type="enableBoolToType(scope.row.isSuccess)" effect="plain">
           {{ enableBoolToName(scope.row.isSuccess) }}
         </ElTag>
       </template>
@@ -25,15 +25,17 @@ import ApiAuditLogDrawer from "./api-audit-log-drawer.vue";
 
 import {
   enableBoolToName,
+  enableBoolToType,
   fetchListApiAuditLogs,
-} from "@/api/composables";
-import { PaginationQuery } from "@/core/transport/rest";
-import { $t } from "@/core/i18n";
+} from "@/api/composables/api-audit-log";
+import { PaginationQuery } from "@go-wind/admin-core";
+import { $t } from "@go-wind/admin-element";
 
 const pageRef = ref();
 const drawerRef = ref();
 
 const pageConfig = computed<ProPageConfig>(() => ({
+  skeleton: true,
   search: {
     grid: true,
     fields: [
@@ -77,7 +79,7 @@ const pageConfig = computed<ProPageConfig>(() => ({
   },
 
   table: {
-    listAction: async (query) => {
+    listAction: async (query: any) => {
       const { page, pageSize, ...queryParams } = query;
       const result = await fetchListApiAuditLogs(
         new PaginationQuery({
@@ -151,7 +153,7 @@ function handleAdd() {
   drawerRef.value?.open();
 }
 
-function handleEdit(row) {
+function handleEdit(row: any) {
   drawerRef.value?.open(row);
 }
 

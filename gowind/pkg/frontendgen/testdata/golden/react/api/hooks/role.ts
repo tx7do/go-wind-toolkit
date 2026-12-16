@@ -76,10 +76,10 @@ function flattenMaskKeys(values: Record<string, any>): string[] {
 }
 
 export function useUpdateRole(
-  options?: UseMutationOptions<{}, Error, { id: number; values: Record<string, any> }>,
+  options?: UseMutationOptions<{}, Error, { id: string; values: Record<string, any> }>,
 ) {
   return useMutation({
-    mutationFn: ({ id, values }: { id: number; values: Record<string, any> }) =>
+    mutationFn: ({ id, values }: { id: string; values: Record<string, any> }) =>
       apiClient.roleService.Update({
         id,
         data: { ...values } as any,

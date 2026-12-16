@@ -274,7 +274,9 @@ func BuildFieldEntriesZhCN(fields []ParsedField, options *FieldEntriesOptions) *
 		if skipSet[field.Name] {
 			continue
 		}
-		key := toSnakeCase(field.Name)
+		// 键用 camelCase:生成的页面/抽屉按行数据属性名取词条
+		// ($t("pages.xxx.sortOrder") ↔ row.sortOrder),snake 键会对不上。
+		key := toCamelCase(field.Name)
 		desc := orDefault(field.Description, field.Name)
 		entries.Set(key, desc)
 		if options.withPlaceholder() {
@@ -298,7 +300,8 @@ func BuildFieldEntriesEnUS(fields []ParsedField, options *FieldEntriesOptions) *
 		if skipSet[field.Name] {
 			continue
 		}
-		key := toSnakeCase(field.Name)
+		// 键用 camelCase,同 BuildFieldEntriesZhCN。
+		key := toCamelCase(field.Name)
 		enName := translateToEn(field.Description, field.Name)
 		entries.Set(key, enName)
 		if options.withPlaceholder() {

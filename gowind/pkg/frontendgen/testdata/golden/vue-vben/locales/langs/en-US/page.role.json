@@ -2,12 +2,12 @@
     "moduleName": "Role",
     "code": "Role Code",
     "description": "Description",
-    "is_protected": "Is Protected",
+    "isProtected": "Is Protected",
     "name": "Role Name",
     "permissions": "Permissions",
-    "sort_order": "Sort Order",
+    "sortOrder": "Sort Order",
     "status": "Status",
-    "tenant_name": "Tenant",
+    "tenantName": "Tenant",
     "button": {
       "create": "Create Role",
       "update": "Update Role"

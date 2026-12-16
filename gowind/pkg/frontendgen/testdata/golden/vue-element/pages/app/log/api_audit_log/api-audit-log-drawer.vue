@@ -1,26 +1,23 @@
 <template>
-  <ElDrawer
-    v-model="visible"
-    :title="title"
-    :size="DRAWER_WIDTH"
-    :close-on-click-modal="false"
-    :append-to-body="true"
-    :destroy-on-close="true"
-    @close="handleClose"
+  <ProModal
+    v-model:visible="drawer.visible.value"
+    :close-guard="drawer.guard"
+    :title="drawer.title.value"
+    :config="{
+      component: 'drawer',
+      drawer: { size: drawer.drawerWidth },
+    }"
   >
     <ElForm
       ref="formRef"
-      :model="formData"
+      :model="drawer.formData"
       :rules="formRules"
       label-width="120px"
       class="drawer-form"
     >
-      <!-- 基本信息 -->
-      <ElDivider content-position="left">{{ $t("common.section.basic") }}</ElDivider>
-
       <ElFormItem :label="$t('pages.apiAuditLog.duration')" prop="duration">
         <ElInput
-          v-model="formData.duration"
+          v-model="drawer.formData.duration"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
@@ -28,33 +25,50 @@
 
       <ElFormItem :label="$t('pages.apiAuditLog.ipAddress')" prop="ipAddress">
         <ElInput
-          v-model="formData.ipAddress"
+          v-model="drawer.formData.ipAddress"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.apiAuditLog.isSuccess')" prop="isSuccess">
-        <ElSwitch v-model="formData.isSuccess" />
+        <ElRadioGroup v-model="drawer.formData.isSuccess">
+          <ElRadioButton
+            v-for="item in enableBoolList"
+            :key="String(item.value)"
+            :value="item.value"
+          >
+            {{ item.label }}
+          </ElRadioButton>
+        </ElRadioGroup>
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.apiAuditLog.operatorName')" prop="operatorName">
         <ElInput
-          v-model="formData.operatorName"
+          v-model="drawer.formData.operatorName"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.apiAuditLog.requestMethod')" prop="requestMethod">
-        <ElSelect v-model="formData.requestMethod" placeholder="请求方法">
-          <ElOption v-for="item in requestMethodList" :key="item.value" :label="item.label" :value="item.value" />
+        <ElSelect
+          v-model="drawer.formData.requestMethod"
+          :placeholder="$t('common.placeholder.select')"
+          style="width: 100%"
+        >
+          <ElOption
+            v-for="item in requestMethodList"
+            :key="String(item.value)"
+            :label="item.label"
+            :value="item.value"
+          />
         </ElSelect>
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.apiAuditLog.requestPath')" prop="requestPath">
         <ElInput
-          v-model="formData.requestPath"
+          v-model="drawer.formData.requestPath"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
@@ -63,21 +77,29 @@
 
     <template #footer>
       <div class="drawer-footer">
-        <ElButton @click="handleClose">{{ $t("common.button.cancel") }}</ElButton>
-        <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">
+        <ElButton @click="drawer.guard.requestClose(drawer.close)">{{ $t("common.button.cancel") }}</ElButton>
+        <ElButton
+          type="primary"
+          :loading="drawer.submitLoading.value"
+          @click="drawer.handleSubmit(formRef, () => emit('success'))"
+        >
           {{ $t("common.button.confirm") }}
         </ElButton>
       </div>
     </template>
-  </ElDrawer>
+  </ProModal>
 </template>
 
 <script lang="ts" setup>
-import { computed, reactive, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { ref } from "vue";
 
-import { $t } from "@/core/i18n";
-import { DRAWER_WIDTH } from "@/constants";
+import ProModal from "@/components/Pro/ProModal/index.vue";
+import { useDrawerForm } from "@/components/Pro/composables/useDrawerForm";
+import {
+  enableBoolList,
+  requestMethodList,
+} from "@/api/composables/api-audit-log";
+import { $t } from "@go-wind/admin-element";
 
 const emit = defineEmits<{
   success: [];
@@ -85,28 +107,20 @@ const emit = defineEmits<{
 
 
 
-const visible = ref(false);
-const submitLoading = ref(false);
-const isCreate = ref(true);
-const currentId = ref<number>();
 const formRef = ref();
 
-// 请求方法 选项(取自 OpenAPI enum)
-const requestMethodList = [
-  { label: "GET", value: "GET" },
-  { label: "POST", value: "POST" },
-  { label: "PUT", value: "PUT" },
-  { label: "DELETE", value: "DELETE" },
-];
-
-// 表单数据
-const formData = reactive({
-  duration: 1,
-  ipAddress: "",
-  isSuccess: false,
-  operatorName: "",
-  requestMethod: "",
-  requestPath: "",
+const drawer = useDrawerForm({
+  moduleKey: "pages.apiAuditLog.moduleName",
+  defaults: {
+    duration: 1,
+    ipAddress: "",
+    isSuccess: false,
+    operatorName: "",
+    requestMethod: "GET",
+    requestPath: "",
+  },
+  createFn: createApiAuditLog,
+  updateFn: (id, values) => updateApiAuditLog({ id, values }),
 });
 
 // 表单验证规则
@@ -114,93 +128,36 @@ const formRules = {
   duration: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
   ipAddress: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
   operatorName: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
-  requestMethod: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
+  requestMethod: [{ required: true, message: $t("common.validation.required"), trigger: "change" }],
   requestPath: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
 };
 
-// 标题
-const title = computed(() =>
-  isCreate.value
-    ? $t("common.modal.create", { moduleName: $t("pages.apiAuditLog.moduleName") })
-    : $t("common.modal.update", { moduleName: $t("pages.apiAuditLog.moduleName") })
-);
-
-// 打开抽屉
-function open(row?) {
-  visible.value = true;
-
-  if (row) {
-    // 编辑模式
-    isCreate.value = false;
-    currentId.value = row.id;
-    Object.assign(formData, row);
-  } else {
-    // 创建模式
-    isCreate.value = true;
-    currentId.value = undefined;
-    resetForm();
-  }
+// 包装 open:编辑模式下显式回填表单声明字段(避免 useDrawerForm 默认不回填
+// 导致编辑态空白;也避免把 id/createdAt 等不可变字段拷进 formData)
+function open(data?: { create?: boolean; row?: any }) {
+  drawer.open(data, (row: any) => {
+    if (!row) return;
+    drawer.formData.duration = row.duration ?? 1;
+    drawer.formData.ipAddress = row.ipAddress ?? "";
+    drawer.formData.isSuccess = row.isSuccess ?? false;
+    drawer.formData.operatorName = row.operatorName ?? "";
+    drawer.formData.requestMethod = row.requestMethod ?? "GET";
+    drawer.formData.requestPath = row.requestPath ?? "";
+  });
 }
 
-// 关闭抽屉
-function handleClose() {
-  visible.value = false;
-  resetForm();
-}
-
-// 重置表单
-function resetForm() {
-  formData.duration = 1;
-  formData.ipAddress = "";
-  formData.isSuccess = false;
-  formData.operatorName = "";
-  formData.requestMethod = "";
-  formData.requestPath = "";
-
-  formRef.value?.clearValidate();
-}
-
-// 提交表单
-async function handleSubmit() {
-  if (!formRef.value) return;
-
-  try {
-    await formRef.value.validate();
-    submitLoading.value = true;
-
-    const values = { ...formData };
-
-
-    emit("success");
-    handleClose();
-  } catch (error) {
-    if (error !== false) {
-      // 不是验证错误
-      ElMessage.error(
-        isCreate.value
-          ? $t("common.notification.createFailed")
-          : $t("common.notification.updateFailed")
-      );
-    }
-  } finally {
-    submitLoading.value = false;
-  }
-}
-
-// 暴露方法给父组件
-defineExpose({
-  open,
-});
+// 暴露方法
+defineExpose({ open });
 </script>
 
 <style lang="scss" scoped>
 .drawer-form {
-  padding-right: 10px;
+  padding-right: 12px;
 }
 
 .drawer-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 12px;
 }
 </style>

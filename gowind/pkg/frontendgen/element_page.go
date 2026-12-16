@@ -1,6 +1,9 @@
 package frontendgen
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // ==============================
 // 字段推断辅助（element）
@@ -202,8 +205,8 @@ func elementPageCode(service *ParsedService, serviceName, modulePath string) str
 			hasBoolSlot = true
 			slotCodes = append(slotCodes,
 				"      <!-- "+field.Description+" -->\n"+
-					"      <template #"+field.Name+"=\"scope\">\n"+
-					"        <ElTag size=\"small\" :type=\"scope.row."+field.Name+" ? 'success' : 'info'\" effect=\"plain\">\n"+
+					"      <template #"+field.Name+"=\"scope: any\">\n"+
+					"        <ElTag size=\"small\" :type=\"enableBoolToType(scope.row."+field.Name+")\" effect=\"plain\">\n"+
 					"          {{ enableBoolToName(scope.row."+field.Name+") }}\n"+
 					"        </ElTag>\n"+
 					"      </template>")
@@ -211,8 +214,8 @@ func elementPageCode(service *ParsedService, serviceName, modulePath string) str
 			hasStatusSlot = true
 			slotCodes = append(slotCodes,
 				"      <!-- "+field.Description+" -->\n"+
-					"      <template #"+field.Name+"=\"scope\">\n"+
-					"        <ElTag size=\"small\" effect=\"dark\" round :color=\"statusToColor(scope.row."+field.Name+")\">\n"+
+					"      <template #"+field.Name+"=\"scope: any\">\n"+
+					"        <ElTag size=\"small\" :type=\"statusToType(scope.row."+field.Name+")\" effect=\"plain\" round>\n"+
 					"          {{ statusToName(scope.row."+field.Name+") }}\n"+
 					"        </ElTag>\n"+
 					"      </template>")
@@ -222,7 +225,7 @@ func elementPageCode(service *ParsedService, serviceName, modulePath string) str
 	// composable imports
 	var composableImports []string
 	if hasBoolSlot {
-		composableImports = append(composableImports, "enableBoolToName")
+		composableImports = append(composableImports, "enableBoolToName", "enableBoolToType")
 	}
 	if hasList {
 		composableImports = append(composableImports, "fetchList"+modelPascal+"s")
@@ -231,7 +234,7 @@ func elementPageCode(service *ParsedService, serviceName, modulePath string) str
 		composableImports = append(composableImports, "useDelete"+modelPascal)
 	}
 	if hasStatusSlot {
-		composableImports = append(composableImports, "statusToColor", "statusToName")
+		composableImports = append(composableImports, "statusToName", "statusToType")
 	}
 
 	deleteLine := ""
@@ -272,14 +275,15 @@ import ` + modelPascal + `Drawer from "./` + service.KebabName + `-drawer.vue";
 
 import {
   ` + strings.Join(composableImports, ",\n  ") + `,
-} from "@/api/composables";
-import { PaginationQuery } from "@/core/transport/rest";
-import { $t } from "@/core/i18n";
+} from "@/api/composables/` + service.KebabName + `";
+import { PaginationQuery } from "@go-wind/admin-core";
+import { $t } from "@go-wind/admin-element";
 ` + deleteLine + `
 const pageRef = ref();
 const drawerRef = ref();
 
 const pageConfig = computed<ProPageConfig>(() => ({
+  skeleton: true,
   search: {
     grid: true,
     fields: [
@@ -288,7 +292,7 @@ const pageConfig = computed<ProPageConfig>(() => ({
   },
 
   table: {
-    listAction: async (query) => {
+    listAction: async (query: any) => {
       const { page, pageSize, ...queryParams } = query;
       const result = await fetchList` + modelPascal + `s(
         new PaginationQuery({
@@ -312,7 +316,7 @@ function handleAdd() {
   drawerRef.value?.open();
 }
 
-function handleEdit(row) {
+function handleEdit(row: any) {
   drawerRef.value?.open(row);
 }
 
@@ -338,7 +342,9 @@ function handleSuccess() {
 // 编辑抽屉 drawer.vue
 // ==============================
 
-// elementDrawerCode 生成 ElDrawer + ElForm 编辑抽屉
+// elementDrawerCode 生成 ProModal(drawer 形态)+ useDrawerForm 编辑抽屉——
+// admin 端 dict-type-drawer.vue 同款:状态机/关闭守卫/提交反馈都交给
+// useDrawerForm,页面只声明 defaults、表单项与编辑回填。
 func elementDrawerCode(service *ParsedService) string {
 	modelCamel := toCamelCase(service.ModelName)
 	modelPascal := toPascalCase(service.ModelName)
@@ -357,46 +363,71 @@ func elementDrawerCode(service *ParsedService) string {
 		}
 	}
 
-	// 表单项模板代码
+	// 表单项模板代码。枚举/布尔的选项列表统一引用 composable 导出的
+	// <name>List / enableBoolList(与列表页同源),不再本地硬编码。
 	var formItemCodes []string
+	usesEnumLists := map[string]bool{}
 	for i := range formFields {
 		f := &formFields[i]
 		formType := elementGetFieldFormType(f)
 		label := "$t('" + i18nModuleKey + "." + f.Name + "')"
 		prop := "prop=\"" + f.Name + "\""
 
-		switch formType.typeName {
-		case "switch":
+		switch {
+		case f.IsBoolean:
+			usesEnumLists["enableBoolList"] = true
 			formItemCodes = append(formItemCodes,
 				"      <ElFormItem :label=\""+label+"\" "+prop+">\n"+
-					"        <"+formType.component+" v-model=\"formData."+f.Name+"\" />\n"+
-					"      </ElFormItem>")
-		case "radio":
-			var radioButtons []string
-			for _, v := range f.EnumValues {
-				radioButtons = append(radioButtons,
-					"          <ElRadioButton :value=\"'"+v+"'\">{{ $t(\"enum."+f.Name+"."+v+"\") }}</ElRadioButton>")
-			}
-			formItemCodes = append(formItemCodes,
-				"      <ElFormItem :label=\""+label+"\" "+prop+">\n"+
-					"        <ElRadioGroup v-model=\"formData."+f.Name+"\">\n"+
-					strings.Join(radioButtons, "\n")+"\n"+
+					"        <ElRadioGroup v-model=\"drawer.formData."+f.Name+"\">\n"+
+					"          <ElRadioButton\n"+
+					"            v-for=\"item in enableBoolList\"\n"+
+					"            :key=\"String(item.value)\"\n"+
+					"            :value=\"item.value\"\n"+
+					"          >\n"+
+					"            {{ item.label }}\n"+
+					"          </ElRadioButton>\n"+
 					"        </ElRadioGroup>\n"+
 					"      </ElFormItem>")
-		case "select":
+		case f.IsEnum && len(f.EnumValues) > 0 && len(f.EnumValues) <= 3:
+			listVar := elementEnumListVar(f)
+			usesEnumLists[listVar] = true
 			formItemCodes = append(formItemCodes,
 				"      <ElFormItem :label=\""+label+"\" "+prop+">\n"+
-					"        <ElSelect v-model=\"formData."+f.Name+"\" placeholder=\""+f.Description+"\">\n"+
-					strings.TrimPrefix(formType.attrs, "\n")+"\n"+
+					"        <ElRadioGroup v-model=\"drawer.formData."+f.Name+"\">\n"+
+					"          <ElRadioButton\n"+
+					"            v-for=\"item in "+listVar+"\"\n"+
+					"            :key=\"String(item.value)\"\n"+
+					"            :value=\"item.value\"\n"+
+					"          >\n"+
+					"            {{ item.label }}\n"+
+					"          </ElRadioButton>\n"+
+					"        </ElRadioGroup>\n"+
+					"      </ElFormItem>")
+		case f.IsEnum && len(f.EnumValues) > 0:
+			listVar := elementEnumListVar(f)
+			usesEnumLists[listVar] = true
+			formItemCodes = append(formItemCodes,
+				"      <ElFormItem :label=\""+label+"\" "+prop+">\n"+
+					"        <ElSelect\n"+
+					"          v-model=\"drawer.formData."+f.Name+"\"\n"+
+					"          :placeholder=\"$t('common.placeholder.select')\"\n"+
+					"          style=\"width: 100%\"\n"+
+					"        >\n"+
+					"          <ElOption\n"+
+					"            v-for=\"item in "+listVar+"\"\n"+
+					"            :key=\"String(item.value)\"\n"+
+					"            :label=\"item.label\"\n"+
+					"            :value=\"item.value\"\n"+
+					"          />\n"+
 					"        </ElSelect>\n"+
 					"      </ElFormItem>")
-		case "input-number":
+		case formType.typeName == "input-number":
 			formItemCodes = append(formItemCodes,
 				"      <ElFormItem :label=\""+label+"\" "+prop+">\n"+
 					"        <ElInputNumber\n"+
-					"          v-model=\"formData."+f.Name+"\"\n"+
-					formType.attrs+"\n"+
-					"          :placeholder=\"$t('common.placeholder.input')\"\n"+
+					"          v-model=\"drawer.formData."+f.Name+"\"\n"+
+					"          :min=\"1\"\n"+
+					"          style=\"width: 100%\"\n"+
 					"        />\n"+
 					"      </ElFormItem>")
 		default:
@@ -411,7 +442,7 @@ func elementDrawerCode(service *ParsedService) string {
 			formItemCodes = append(formItemCodes,
 				"      <ElFormItem :label=\""+label+"\" "+prop+">\n"+
 					"        <"+formType.component+"\n"+
-					"          v-model=\"formData."+f.Name+"\"\n"+
+					"          v-model=\"drawer.formData."+f.Name+"\"\n"+
 					attrsLine+
 					"          :placeholder=\"$t('common.placeholder.input')\"\n"+
 					"          "+clearable+"\n"+
@@ -420,29 +451,8 @@ func elementDrawerCode(service *ParsedService) string {
 		}
 	}
 
-	// 枚举选项常量:elementGetFieldFormType 只写下 `<ElOption v-for="item in xList">` 的引用,
-	// 声明必须在这里补上,否则生成的抽屉一渲染就 ReferenceError。
-	// label 直接用 enum 原值,不依赖工程里未必存在的 enum.* 词条。
-	var enumListDecls []string
-	for i := range formFields {
-		f := &formFields[i]
-		if elementGetFieldFormType(f).typeName != "select" {
-			continue
-		}
-		items := make([]string, 0, len(f.EnumValues))
-		for _, v := range f.EnumValues {
-			items = append(items, "  { label: \""+v+"\", value: \""+v+"\" },")
-		}
-		enumListDecls = append(enumListDecls,
-			"// "+f.Description+" 选项(取自 OpenAPI enum)\n"+
-				"const "+elementEnumListVar(f)+" = [\n"+strings.Join(items, "\n")+"\n];")
-	}
-	enumDeclBlock := ""
-	if len(enumListDecls) > 0 {
-		enumDeclBlock = strings.Join(enumListDecls, "\n\n") + "\n\n"
-	}
-
-	// formData 字段默认值
+	// formData 默认值(useDrawerForm 的 defaults)。枚举取首个正向值,
+	// 编辑回填与 defaults 同键,保证声明字段完整覆盖。
 	var formDataDefaults []string
 	for i := range formFields {
 		f := &formFields[i]
@@ -452,48 +462,56 @@ func elementDrawerCode(service *ParsedService) string {
 			if f.Name == "isEnabled" || f.Name == "isDefault" {
 				dv = "true"
 			}
-			formDataDefaults = append(formDataDefaults, "  "+f.Name+": "+dv+",")
+			formDataDefaults = append(formDataDefaults, "    "+f.Name+": "+dv+",")
+		case f.IsEnum && len(f.EnumValues) > 0:
+			formDataDefaults = append(formDataDefaults, "    "+f.Name+": \""+firstEnumOn(*f)+"\",")
 		case f.IsInteger:
-			formDataDefaults = append(formDataDefaults, "  "+f.Name+": 1,")
+			formDataDefaults = append(formDataDefaults, "    "+f.Name+": 1,")
 		case f.IsArray:
-			formDataDefaults = append(formDataDefaults, "  "+f.Name+": [] as any[],")
+			formDataDefaults = append(formDataDefaults, "    "+f.Name+": [] as any[],")
 		default:
-			formDataDefaults = append(formDataDefaults, "  "+f.Name+": \"\",")
+			formDataDefaults = append(formDataDefaults, "    "+f.Name+": \"\",")
 		}
 	}
 
-	// formRules
+	// formRules(必填触发时机按控件类型:input/number blur,radio/select change)
 	var formRulesCode []string
 	for i := range formFields {
 		f := &formFields[i]
 		if f.IsBoolean || f.Name == "sortOrder" || f.Name == "description" || f.Name == "remark" {
 			continue
 		}
+		trigger := "blur"
+		if f.IsEnum {
+			trigger = "change"
+		}
 		formRulesCode = append(formRulesCode,
-			"  "+f.Name+": [{ required: true, message: $t(\"common.validation.required\"), trigger: \"blur\" }],")
+			"  "+f.Name+": [{ required: true, message: $t(\"common.validation.required\"), trigger: \""+trigger+"\" }],")
 	}
 
-	// resetForm
-	var resetFormCode []string
+	// 编辑回填:显式逐字段赋值,只回填 defaults 声明的字段,避免把
+	// id/createdAt/tenantName 等不可变字段灌进提交载荷。
+	var backfillCode []string
 	for i := range formFields {
 		f := &formFields[i]
+		dv := "\"\""
 		switch {
 		case f.IsBoolean:
-			dv := "false"
+			dv = "false"
 			if f.Name == "isEnabled" || f.Name == "isDefault" {
 				dv = "true"
 			}
-			resetFormCode = append(resetFormCode, "  formData."+f.Name+" = "+dv+";")
+		case f.IsEnum && len(f.EnumValues) > 0:
+			dv = "\"" + firstEnumOn(*f) + "\""
 		case f.IsInteger:
-			resetFormCode = append(resetFormCode, "  formData."+f.Name+" = 1;")
+			dv = "1"
 		case f.IsArray:
-			resetFormCode = append(resetFormCode, "  formData."+f.Name+" = [];")
-		default:
-			resetFormCode = append(resetFormCode, "  formData."+f.Name+" = \"\";")
+			dv = "[]"
 		}
+		backfillCode = append(backfillCode, "    drawer.formData."+f.Name+" = row."+f.Name+" ?? "+dv+";")
 	}
 
-	// composable imports
+	// composable imports:mutate hooks + 引用到的选项列表
 	var composableImports []string
 	if hasCreate {
 		composableImports = append(composableImports, "useCreate"+modelPascal)
@@ -501,7 +519,17 @@ func elementDrawerCode(service *ParsedService) string {
 	if hasUpdate {
 		composableImports = append(composableImports, "useUpdate"+modelPascal)
 	}
+	for listVar := range usesEnumLists {
+		composableImports = append(composableImports, listVar)
+	}
+	sort.Strings(composableImports)
 
+	// 只读服务(仅 List/Get)既没有 Create 也没有 Update,只剩选项列表时仍需
+	// 引用;三者全空才省略整条 import。
+	composableImportBlock := ""
+	if len(composableImports) > 0 {
+		composableImportBlock = "import {\n  " + strings.Join(composableImports, ",\n  ") + ",\n} from \"@/api/composables/" + service.KebabName + "\";\n"
+	}
 	createLine := ""
 	if hasCreate {
 		createLine = "const { mutateAsync: create" + modelPascal + " } = useCreate" + modelPascal + "();"
@@ -511,88 +539,63 @@ func elementDrawerCode(service *ParsedService) string {
 		updateLine = "const { mutateAsync: update" + modelPascal + " } = useUpdate" + modelPascal + "();"
 	}
 
-	// 只读服务(仅 List/Get)既没有 Create 也没有 Update,这时整条 composable import
-	// 必须省略——留着 `import {\n  ,\n}` 的壳是一行都过不了解析的语法错误。
-	composableImportBlock := ""
-	if len(composableImports) > 0 {
-		composableImportBlock = "import {\n  " + strings.Join(composableImports, ",\n  ") + ",\n} from \"@/api/composables\";\n"
-	}
-
-	// handleSubmit 分支
-	var submitBranch string
-	if hasCreate {
-		submitBranch += "\n    if (isCreate.value) {\n" +
-			"      await create" + modelPascal + "(values);\n" +
-			"      ElMessage.success($t(\"common.notification.createSuccess\"));\n" +
-			"    }"
-	}
-	if hasUpdate {
-		sep := ""
-		if hasCreate {
-			sep = " else"
-		}
-		submitBranch += sep + " {\n" +
-			"      await update" + modelPascal + "({ id: currentId.value!, values });\n" +
-			"      ElMessage.success($t(\"common.notification.updateSuccess\"));\n" +
-			"    }"
-	}
-
 	var sb strings.Builder
 	sb.WriteString(`<template>
-  <ElDrawer
-    v-model="visible"
-    :title="title"
-    :size="DRAWER_WIDTH"
-    :close-on-click-modal="false"
-    :append-to-body="true"
-    :destroy-on-close="true"
-    @close="handleClose"
+  <ProModal
+    v-model:visible="drawer.visible.value"
+    :close-guard="drawer.guard"
+    :title="drawer.title.value"
+    :config="{
+      component: 'drawer',
+      drawer: { size: drawer.drawerWidth },
+    }"
   >
     <ElForm
       ref="formRef"
-      :model="formData"
+      :model="drawer.formData"
       :rules="formRules"
       label-width="120px"
       class="drawer-form"
     >
-      <!-- 基本信息 -->
-      <ElDivider content-position="left">{{ $t("common.section.basic") }}</ElDivider>
-
 ` + strings.Join(formItemCodes, "\n\n") + `
     </ElForm>
 
     <template #footer>
       <div class="drawer-footer">
-        <ElButton @click="handleClose">{{ $t("common.button.cancel") }}</ElButton>
-        <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">
+        <ElButton @click="drawer.guard.requestClose(drawer.close)">{{ $t("common.button.cancel") }}</ElButton>
+        <ElButton
+          type="primary"
+          :loading="drawer.submitLoading.value"
+          @click="drawer.handleSubmit(formRef, () => emit('success'))"
+        >
           {{ $t("common.button.confirm") }}
         </ElButton>
       </div>
     </template>
-  </ElDrawer>
+  </ProModal>
 </template>
 
 <script lang="ts" setup>
-import { computed, reactive, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { ref } from "vue";
 
-` + composableImportBlock + `import { $t } from "@/core/i18n";
-import { DRAWER_WIDTH } from "@/constants";
+import ProModal from "@/components/Pro/ProModal/index.vue";
+import { useDrawerForm } from "@/components/Pro/composables/useDrawerForm";
+` + composableImportBlock + `import { $t } from "@go-wind/admin-element";
 
 const emit = defineEmits<{
   success: [];
 }>();
 ` + createLine + "\n" + updateLine + `
 
-const visible = ref(false);
-const submitLoading = ref(false);
-const isCreate = ref(true);
-const currentId = ref<number>();
 const formRef = ref();
 
-` + enumDeclBlock + `// 表单数据
-const formData = reactive({
+const drawer = useDrawerForm({
+  moduleKey: "` + i18nModuleKey + `.moduleName",
+  defaults: {
 ` + strings.Join(formDataDefaults, "\n") + `
+  },
+  createFn: create` + modelPascal + `,
+  updateFn: (id, values) => update` + modelPascal + `({ id, values }),
 });
 
 // 表单验证规则
@@ -600,85 +603,28 @@ const formRules = {
 ` + strings.Join(formRulesCode, "\n") + `
 };
 
-// 标题
-const title = computed(() =>
-  isCreate.value
-    ? $t("common.modal.create", { moduleName: $t("` + i18nModuleKey + `.moduleName") })
-    : $t("common.modal.update", { moduleName: $t("` + i18nModuleKey + `.moduleName") })
-);
-
-// 打开抽屉
-function open(row?) {
-  visible.value = true;
-
-  if (row) {
-    // 编辑模式
-    isCreate.value = false;
-    currentId.value = row.id;
-    Object.assign(formData, row);
-  } else {
-    // 创建模式
-    isCreate.value = true;
-    currentId.value = undefined;
-    resetForm();
-  }
+// 包装 open:编辑模式下显式回填表单声明字段(避免 useDrawerForm 默认不回填
+// 导致编辑态空白;也避免把 id/createdAt 等不可变字段拷进 formData)
+function open(data?: { create?: boolean; row?: any }) {
+  drawer.open(data, (row: any) => {
+    if (!row) return;
+` + strings.Join(backfillCode, "\n") + `
+  });
 }
 
-// 关闭抽屉
-function handleClose() {
-  visible.value = false;
-  resetForm();
-}
-
-// 重置表单
-function resetForm() {
-` + strings.Join(resetFormCode, "\n") + `
-
-  formRef.value?.clearValidate();
-}
-
-// 提交表单
-async function handleSubmit() {
-  if (!formRef.value) return;
-
-  try {
-    await formRef.value.validate();
-    submitLoading.value = true;
-
-    const values = { ...formData };
-` + submitBranch + `
-
-    emit("success");
-    handleClose();
-  } catch (error) {
-    if (error !== false) {
-      // 不是验证错误
-      ElMessage.error(
-        isCreate.value
-          ? $t("common.notification.createFailed")
-          : $t("common.notification.updateFailed")
-      );
-    }
-  } finally {
-    submitLoading.value = false;
-  }
-}
-
-// 暴露方法给父组件
-defineExpose({
-  open,
-});
+// 暴露方法
+defineExpose({ open });
 </script>
 
 <style lang="scss" scoped>
 .drawer-form {
-  padding-right: 10px;
+  padding-right: 12px;
 }
 
 .drawer-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 12px;
 }
 </style>
 `)

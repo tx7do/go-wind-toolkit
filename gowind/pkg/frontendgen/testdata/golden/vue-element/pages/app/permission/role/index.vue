@@ -2,15 +2,15 @@
   <div class="app-container h-full flex flex-1 flex-col">
     <ProPage ref="pageRef" :config="pageConfig" @add="handleAdd" @edit="handleEdit">
       <!-- 受保护角色 -->
-      <template #isProtected="scope">
-        <ElTag size="small" :type="scope.row.isProtected ? 'success' : 'info'" effect="plain">
+      <template #isProtected="scope: any">
+        <ElTag size="small" :type="enableBoolToType(scope.row.isProtected)" effect="plain">
           {{ enableBoolToName(scope.row.isProtected) }}
         </ElTag>
       </template>
 
       <!-- 状态 -->
-      <template #status="scope">
-        <ElTag size="small" effect="dark" round :color="statusToColor(scope.row.status)">
+      <template #status="scope: any">
+        <ElTag size="small" :type="statusToType(scope.row.status)" effect="plain" round>
           {{ statusToName(scope.row.status) }}
         </ElTag>
       </template>
@@ -32,19 +32,21 @@ import RoleDrawer from "./role-drawer.vue";
 
 import {
   enableBoolToName,
+  enableBoolToType,
   fetchListRoles,
   useDeleteRole,
-  statusToColor,
   statusToName,
-} from "@/api/composables";
-import { PaginationQuery } from "@/core/transport/rest";
-import { $t } from "@/core/i18n";
+  statusToType,
+} from "@/api/composables/role";
+import { PaginationQuery } from "@go-wind/admin-core";
+import { $t } from "@go-wind/admin-element";
 const { mutateAsync: deleteRole } = useDeleteRole();
 
 const pageRef = ref();
 const drawerRef = ref();
 
 const pageConfig = computed<ProPageConfig>(() => ({
+  skeleton: true,
   search: {
     grid: true,
     fields: [
@@ -82,7 +84,7 @@ const pageConfig = computed<ProPageConfig>(() => ({
   },
 
   table: {
-    listAction: async (query) => {
+    listAction: async (query: any) => {
       const { page, pageSize, ...queryParams } = query;
       const result = await fetchListRoles(
         new PaginationQuery({
@@ -159,7 +161,7 @@ function handleAdd() {
   drawerRef.value?.open();
 }
 
-function handleEdit(row) {
+function handleEdit(row: any) {
   drawerRef.value?.open(row);
 }
 

@@ -2,15 +2,15 @@
   <div class="app-container h-full flex flex-1 flex-col">
     <ProPage ref="pageRef" :config="pageConfig" @add="handleAdd" @edit="handleEdit">
       <!-- 是否启用 -->
-      <template #isEnabled="scope">
-        <ElTag size="small" :type="scope.row.isEnabled ? 'success' : 'info'" effect="plain">
+      <template #isEnabled="scope: any">
+        <ElTag size="small" :type="enableBoolToType(scope.row.isEnabled)" effect="plain">
           {{ enableBoolToName(scope.row.isEnabled) }}
         </ElTag>
       </template>
 
       <!-- 状态 -->
-      <template #status="scope">
-        <ElTag size="small" effect="dark" round :color="statusToColor(scope.row.status)">
+      <template #status="scope: any">
+        <ElTag size="small" :type="statusToType(scope.row.status)" effect="plain" round>
           {{ statusToName(scope.row.status) }}
         </ElTag>
       </template>
@@ -32,19 +32,21 @@ import DictTypeDrawer from "./dict-type-drawer.vue";
 
 import {
   enableBoolToName,
+  enableBoolToType,
   fetchListDictTypes,
   useDeleteDictType,
-  statusToColor,
   statusToName,
-} from "@/api/composables";
-import { PaginationQuery } from "@/core/transport/rest";
-import { $t } from "@/core/i18n";
+  statusToType,
+} from "@/api/composables/dict-type";
+import { PaginationQuery } from "@go-wind/admin-core";
+import { $t } from "@go-wind/admin-element";
 const { mutateAsync: deleteDictType } = useDeleteDictType();
 
 const pageRef = ref();
 const drawerRef = ref();
 
 const pageConfig = computed<ProPageConfig>(() => ({
+  skeleton: true,
   search: {
     grid: true,
     fields: [
@@ -70,7 +72,7 @@ const pageConfig = computed<ProPageConfig>(() => ({
   },
 
   table: {
-    listAction: async (query) => {
+    listAction: async (query: any) => {
       const { page, pageSize, ...queryParams } = query;
       const result = await fetchListDictTypes(
         new PaginationQuery({
@@ -142,7 +144,7 @@ function handleAdd() {
   drawerRef.value?.open();
 }
 
-function handleEdit(row) {
+function handleEdit(row: any) {
   drawerRef.value?.open(row);
 }
 

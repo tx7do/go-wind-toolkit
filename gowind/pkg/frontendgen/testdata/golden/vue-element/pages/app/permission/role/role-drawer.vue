@@ -1,26 +1,23 @@
 <template>
-  <ElDrawer
-    v-model="visible"
-    :title="title"
-    :size="DRAWER_WIDTH"
-    :close-on-click-modal="false"
-    :append-to-body="true"
-    :destroy-on-close="true"
-    @close="handleClose"
+  <ProModal
+    v-model:visible="drawer.visible.value"
+    :close-guard="drawer.guard"
+    :title="drawer.title.value"
+    :config="{
+      component: 'drawer',
+      drawer: { size: drawer.drawerWidth },
+    }"
   >
     <ElForm
       ref="formRef"
-      :model="formData"
+      :model="drawer.formData"
       :rules="formRules"
       label-width="120px"
       class="drawer-form"
     >
-      <!-- 基本信息 -->
-      <ElDivider content-position="left">{{ $t("common.section.basic") }}</ElDivider>
-
       <ElFormItem :label="$t('pages.role.code')" prop="code">
         <ElInput
-          v-model="formData.code"
+          v-model="drawer.formData.code"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
@@ -28,7 +25,7 @@
 
       <ElFormItem :label="$t('pages.role.description')" prop="description">
         <ElInput
-          v-model="formData.description"
+          v-model="drawer.formData.description"
           type="textarea"
           :rows="3"
           :placeholder="$t('common.placeholder.input')"
@@ -37,12 +34,20 @@
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.role.isProtected')" prop="isProtected">
-        <ElSwitch v-model="formData.isProtected" />
+        <ElRadioGroup v-model="drawer.formData.isProtected">
+          <ElRadioButton
+            v-for="item in enableBoolList"
+            :key="String(item.value)"
+            :value="item.value"
+          >
+            {{ item.label }}
+          </ElRadioButton>
+        </ElRadioGroup>
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.role.name')" prop="name">
         <ElInput
-          v-model="formData.name"
+          v-model="drawer.formData.name"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
@@ -50,7 +55,7 @@
 
       <ElFormItem :label="$t('pages.role.permissions')" prop="permissions">
         <ElInput
-          v-model="formData.permissions"
+          v-model="drawer.formData.permissions"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
@@ -58,23 +63,27 @@
 
       <ElFormItem :label="$t('pages.role.sortOrder')" prop="sortOrder">
         <ElInputNumber
-          v-model="formData.sortOrder"
+          v-model="drawer.formData.sortOrder"
           :min="1"
           style="width: 100%"
-          :placeholder="$t('common.placeholder.input')"
         />
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.role.status')" prop="status">
-        <ElRadioGroup v-model="formData.status">
-          <ElRadioButton :value="'ON'">{{ $t("enum.status.ON") }}</ElRadioButton>
-          <ElRadioButton :value="'OFF'">{{ $t("enum.status.OFF") }}</ElRadioButton>
+        <ElRadioGroup v-model="drawer.formData.status">
+          <ElRadioButton
+            v-for="item in statusList"
+            :key="String(item.value)"
+            :value="item.value"
+          >
+            {{ item.label }}
+          </ElRadioButton>
         </ElRadioGroup>
       </ElFormItem>
 
       <ElFormItem :label="$t('pages.role.tenantName')" prop="tenantName">
         <ElInput
-          v-model="formData.tenantName"
+          v-model="drawer.formData.tenantName"
           :placeholder="$t('common.placeholder.input')"
           clearable
         />
@@ -83,25 +92,31 @@
 
     <template #footer>
       <div class="drawer-footer">
-        <ElButton @click="handleClose">{{ $t("common.button.cancel") }}</ElButton>
-        <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">
+        <ElButton @click="drawer.guard.requestClose(drawer.close)">{{ $t("common.button.cancel") }}</ElButton>
+        <ElButton
+          type="primary"
+          :loading="drawer.submitLoading.value"
+          @click="drawer.handleSubmit(formRef, () => emit('success'))"
+        >
           {{ $t("common.button.confirm") }}
         </ElButton>
       </div>
     </template>
-  </ElDrawer>
+  </ProModal>
 </template>
 
 <script lang="ts" setup>
-import { computed, reactive, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { ref } from "vue";
 
+import ProModal from "@/components/Pro/ProModal/index.vue";
+import { useDrawerForm } from "@/components/Pro/composables/useDrawerForm";
 import {
+  enableBoolList,
+  statusList,
   useCreateRole,
   useUpdateRole,
-} from "@/api/composables";
-import { $t } from "@/core/i18n";
-import { DRAWER_WIDTH } from "@/constants";
+} from "@/api/composables/role";
+import { $t } from "@go-wind/admin-element";
 
 const emit = defineEmits<{
   success: [];
@@ -109,22 +124,22 @@ const emit = defineEmits<{
 const { mutateAsync: createRole } = useCreateRole();
 const { mutateAsync: updateRole } = useUpdateRole();
 
-const visible = ref(false);
-const submitLoading = ref(false);
-const isCreate = ref(true);
-const currentId = ref<number>();
 const formRef = ref();
 
-// 表单数据
-const formData = reactive({
-  code: "",
-  description: "",
-  isProtected: false,
-  name: "",
-  permissions: 1,
-  sortOrder: 1,
-  status: "",
-  tenantName: "",
+const drawer = useDrawerForm({
+  moduleKey: "pages.role.moduleName",
+  defaults: {
+    code: "",
+    description: "",
+    isProtected: false,
+    name: "",
+    permissions: 1,
+    sortOrder: 1,
+    status: "ON",
+    tenantName: "",
+  },
+  createFn: createRole,
+  updateFn: (id, values) => updateRole({ id, values }),
 });
 
 // 表单验证规则
@@ -132,102 +147,38 @@ const formRules = {
   code: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
   name: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
   permissions: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
-  status: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
+  status: [{ required: true, message: $t("common.validation.required"), trigger: "change" }],
   tenantName: [{ required: true, message: $t("common.validation.required"), trigger: "blur" }],
 };
 
-// 标题
-const title = computed(() =>
-  isCreate.value
-    ? $t("common.modal.create", { moduleName: $t("pages.role.moduleName") })
-    : $t("common.modal.update", { moduleName: $t("pages.role.moduleName") })
-);
-
-// 打开抽屉
-function open(row?) {
-  visible.value = true;
-
-  if (row) {
-    // 编辑模式
-    isCreate.value = false;
-    currentId.value = row.id;
-    Object.assign(formData, row);
-  } else {
-    // 创建模式
-    isCreate.value = true;
-    currentId.value = undefined;
-    resetForm();
-  }
+// 包装 open:编辑模式下显式回填表单声明字段(避免 useDrawerForm 默认不回填
+// 导致编辑态空白;也避免把 id/createdAt 等不可变字段拷进 formData)
+function open(data?: { create?: boolean; row?: any }) {
+  drawer.open(data, (row: any) => {
+    if (!row) return;
+    drawer.formData.code = row.code ?? "";
+    drawer.formData.description = row.description ?? "";
+    drawer.formData.isProtected = row.isProtected ?? false;
+    drawer.formData.name = row.name ?? "";
+    drawer.formData.permissions = row.permissions ?? 1;
+    drawer.formData.sortOrder = row.sortOrder ?? 1;
+    drawer.formData.status = row.status ?? "ON";
+    drawer.formData.tenantName = row.tenantName ?? "";
+  });
 }
 
-// 关闭抽屉
-function handleClose() {
-  visible.value = false;
-  resetForm();
-}
-
-// 重置表单
-function resetForm() {
-  formData.code = "";
-  formData.description = "";
-  formData.isProtected = false;
-  formData.name = "";
-  formData.permissions = 1;
-  formData.sortOrder = 1;
-  formData.status = "";
-  formData.tenantName = "";
-
-  formRef.value?.clearValidate();
-}
-
-// 提交表单
-async function handleSubmit() {
-  if (!formRef.value) return;
-
-  try {
-    await formRef.value.validate();
-    submitLoading.value = true;
-
-    const values = { ...formData };
-
-    if (isCreate.value) {
-      await createRole(values);
-      ElMessage.success($t("common.notification.createSuccess"));
-    } else {
-      await updateRole({ id: currentId.value!, values });
-      ElMessage.success($t("common.notification.updateSuccess"));
-    }
-
-    emit("success");
-    handleClose();
-  } catch (error) {
-    if (error !== false) {
-      // 不是验证错误
-      ElMessage.error(
-        isCreate.value
-          ? $t("common.notification.createFailed")
-          : $t("common.notification.updateFailed")
-      );
-    }
-  } finally {
-    submitLoading.value = false;
-  }
-}
-
-// 暴露方法给父组件
-defineExpose({
-  open,
-});
+// 暴露方法
+defineExpose({ open });
 </script>
 
 <style lang="scss" scoped>
 .drawer-form {
-  padding-right: 10px;
+  padding-right: 12px;
 }
 
 .drawer-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 12px;
 }
 </style>

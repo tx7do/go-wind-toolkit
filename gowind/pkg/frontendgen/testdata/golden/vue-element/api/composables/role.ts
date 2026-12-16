@@ -1,3 +1,5 @@
+import { computed } from "vue";
+import { $t } from "@go-wind/admin-element";
 import {
   useMutation,
   type UseMutationOptions,
@@ -71,10 +73,10 @@ function flattenMaskKeys(values: Record<string, any>): string[] {
 }
 
 export function useUpdateRole(
-  options?: UseMutationOptions<{}, Error, { id: number; values: Record<string, any> }>
+  options?: UseMutationOptions<{}, Error, { id: string; values: Record<string, any> }>
 ) {
   return useMutation({
-    mutationFn: ({ id, values }: { id: number; values: Record<string, any> }) =>
+    mutationFn: ({ id, values }: { id: string; values: Record<string, any> }) =>
       apiClient.roleService.Update({
         id,
         data: { ...values } as any,
@@ -91,4 +93,38 @@ export function useDeleteRole(
     mutationFn: (req) => apiClient.roleService.Delete(req),
     ...options,
   });
+}
+
+// ==============================
+// 枚举/布尔展示助手
+// ==============================
+
+// 状态 选项与展示助手(admin shared.ts 同款)
+export const statusList = computed(() => [
+  { value: "ON", label: $t("enum.status.ON") },
+  { value: "OFF", label: $t("enum.status.OFF") },
+]);
+
+export function statusToName(status: "ON" | "OFF" | undefined) {
+  const matchedItem = statusList.value.find((item) => item.value === status);
+  return matchedItem ? matchedItem.label : "";
+}
+
+export function statusToType(status: "ON" | "OFF" | undefined): "success" | "info" {
+  return status === "ON" ? "success" : "info";
+}
+
+// 启用/禁用布尔展示助手(admin shared.ts 同款)
+export const enableBoolList = computed(() => [
+  { value: true, label: $t("enum.enable.true") },
+  { value: false, label: $t("enum.enable.false") },
+]);
+
+export function enableBoolToName(enable: boolean | undefined) {
+  const matchedItem = enableBoolList.value.find((item) => item.value === enable);
+  return matchedItem ? matchedItem.label : "";
+}
+
+export function enableBoolToType(enable: boolean | undefined): "success" | "info" {
+  return enable ? "success" : "info";
 }

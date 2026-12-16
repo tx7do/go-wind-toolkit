@@ -1,10 +1,10 @@
   "dictType": {
     "moduleName": "Dict Type",
     "code": "Type Code",
-    "is_enabled": "Is Enabled",
+    "isEnabled": "Is Enabled",
     "name": "Type Name",
     "remark": "Remark",
-    "sort_order": "Sort Order",
+    "sortOrder": "Sort Order",
     "status": "Status",
     "button": {
       "create": "Create Dict Type",

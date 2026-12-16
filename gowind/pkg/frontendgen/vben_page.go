@@ -1,6 +1,9 @@
 package frontendgen
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // ==============================
 // 字段筛选/推断辅助（vben）
@@ -174,7 +177,7 @@ func vbenPageCode(service *ParsedService, serviceName, modulePath string) string
 		"      field: 'action',\n"+
 		"      fixed: 'right',\n"+
 		"      slots: { default: 'action' },\n"+
-		"      width: 90,\n"+
+		"      width: 140,\n"+
 		"    },")
 
 	// 布尔字段 slot 模板
@@ -200,7 +203,8 @@ func vbenPageCode(service *ParsedService, serviceName, modulePath string) string
 			"      </template>"
 	}
 
-	// 导入列表
+	// 导入列表:全部指向本服务 composable 文件(#/api 是宿主的聚合 barrel,
+	// 生成的 composable 并未登记进去,引 barrel 会解析失败)
 	typeImport := "type " + prefix + "_" + modelPascal + " as " + modelPascal
 	apiImports := []string{"fetchList" + modelPascal + "s", "PaginationQuery"}
 	if hasDelete {
@@ -212,6 +216,14 @@ func vbenPageCode(service *ParsedService, serviceName, modulePath string) string
 	if hasBool {
 		apiImports = append(apiImports, "enableBoolToColor", "enableBoolToName")
 	}
+
+	// menu 键 = 路由模块域键 + 模型键(与 vben_router 的 title 同构;
+	// modulePath 可能是 "permission/role" 形态,取首段作域键)
+	domainKey := modulePath
+	if i := strings.Index(modulePath, "/"); i >= 0 {
+		domainKey = modulePath[:i]
+	}
+	menuTitleKey := "menu." + domainKey + "." + modelCamel
 
 	var sb strings.Builder
 	sb.WriteString(`<script lang="ts" setup>
@@ -225,11 +237,15 @@ import { LucideFilePenLine, LucideTrash2 } from '@vben/icons';
 import { notification } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import TableActions from '#/components/TableActions.vue';
+import type { TableAction } from '#/components/TableActions.vue';
+import TableAddButton from '#/components/TableAddButton.vue';
+import TableExportButton from '#/components/TableExportButton.vue';
 `)
 
 	_ = serviceName // serviceName 由类型导入路径使用
-	sb.WriteString("import { " + typeImport + " } from '#/api';\n")
-	sb.WriteString("import {\n  " + strings.Join(apiImports, ",\n  ") + ",\n} from '#/api';\n")
+	sb.WriteString("import { " + typeImport + " } from '#/api/composables/" + fileName + "';\n")
+	sb.WriteString("import {\n  " + strings.Join(apiImports, ",\n  ") + ",\n} from '#/api/composables/" + fileName + "';\n")
 	sb.WriteString("import { $t } from '#/locales';\n\n")
 	sb.WriteString("import " + modelPascal + "Drawer from './" + fileName + "-drawer.vue';\n")
 
@@ -333,11 +349,49 @@ async function handleDelete(row: any) {
 `)
 	}
 
+	// 操作列描述符(设计语言 §4 定式):行内 link 弱化钮「图标+文本」,
+	// >3 个自动收「更多」;删除带 Popconfirm 确认,由 TableActions 统一执行。
+	// 只读服务没有删除动作,描述符只剩编辑。
+	var deleteActionItem string
+	if hasDelete {
+		deleteActionItem = `,
+    {
+      key: 'delete',
+      label: $t('common.delete'),
+      icon: h(LucideTrash2),
+      danger: true,
+      confirm: {
+        title: $t('ui.text.do_you_want_delete', {
+          moduleName: $t('page.` + modelCamel + `.moduleName'),
+        }),
+      },
+      onClick: handleDelete,
+    }`
+	}
+
+	sb.WriteString(`
+/* 操作列描述符:编辑行内、删除 Popconfirm 确认(≤3 个全行内,定式由 TableActions 统一执行) */
+function buildRowActions(): TableAction[] {
+  return [
+    {
+      key: 'edit',
+      label: $t('common.edit'),
+      icon: h(LucideFilePenLine),
+      onClick: handleEdit,
+    }` + deleteActionItem + `,
+  ];
+}
+
+/* 导出取数:导出按钮按页拉全量当前查询结果 */
+const exportFetcher = (page: number, pageSize: number) =>
+  fetchList` + modelPascal + `s(new PaginationQuery({ paging: { page, pageSize } }));
+`)
+
 	sb.WriteString("</script>\n\n<template>\n  <Page auto-content-height>\n")
-	sb.WriteString("    <Grid :table-title=\"$t('menu." + strings.ReplaceAll(modulePath, "/", ".") + "." + modelCamel + "')\">\n")
+	sb.WriteString("    <Grid :table-title=\"$t('" + menuTitleKey + "')\">\n")
 	sb.WriteString(`      <template #toolbar-tools>
-        <a-button class="mr-2" type="primary" @click="handleCreate">
-` + "          {{ $t('page." + modelCamel + ".button.create') }}\n" + `        </a-button>
+        <TableExportButton :fetcher="exportFetcher" :columns="gridOptions.columns" filename="` + modelCamel + `s" />
+        <TableAddButton @click="handleCreate" />
       </template>
 `)
 	if len(boolSlotTemplates) > 0 {
@@ -347,22 +401,7 @@ async function handleDelete(row: any) {
 		sb.WriteString(statusSlotTemplate + "\n")
 	}
 	sb.WriteString(`      <template #action="{ row }">
-        <a-button
-          type="link"
-          :icon="h(LucideFilePenLine)"
-          @click.stop="handleEdit(row)"
-        />
-        <a-popconfirm
-          :cancel-text="$t('ui.button.cancel')"
-          :ok-text="$t('ui.button.ok')"
-          :title="
-` + "            $t('ui.text.do_you_want_delete', {\n" +
-		"              moduleName: $t('page." + modelCamel + ".moduleName'),\n" +
-		"            })\n" + `          "
-          @confirm="handleDelete(row)"
-        >
-          <a-button danger type="link" :icon="h(LucideTrash2)" />
-        </a-popconfirm>
+        <TableActions :row="row" :actions="buildRowActions()" />
       </template>
     </Grid>
     <Drawer />
@@ -387,13 +426,13 @@ func vbenDrawerCode(service *ParsedService, serviceName string) string {
 	hasUpdate := crudPaths.Update != nil
 
 	formFields := vbenFormFields(service.Fields)
-	hasStatusEnum := anyStatusField(formFields)
 
 	// form schema
 	var schemaItems []string
+	usesEnumLists := map[string]bool{}
 	for i := range formFields {
 		f := &formFields[i]
-		component, extraProps, defaultValue := vbenFormComponent(f)
+		component, extraProps, defaultValue := vbenFormComponent(f, usesEnumLists)
 		rules := vbenFormRules(f)
 
 		item := "    {\n" +
@@ -417,14 +456,16 @@ func vbenDrawerCode(service *ParsedService, serviceName string) string {
 	if hasUpdate {
 		apiImports = append(apiImports, "useUpdate"+modelPascal)
 	}
-	if hasStatusEnum {
-		apiImports = append(apiImports, "statusList")
+	for listVar := range usesEnumLists {
+		apiImports = append(apiImports, listVar)
 	}
+	sort.Strings(apiImports)
 	// 只读服务(仅 List/Get)没有 Create/Update,此时不能留下 `import {\n  ,\n}` 的空壳:
-	// 那是一行都过不了解析的语法错误。
+	// 那是一行都过不了解析的语法错误。引用路径指向本服务 composable 文件
+	// (#/api 是宿主聚合 barrel,生成的 composable 并未登记进去)。
 	apiImportBlock := ""
 	if len(apiImports) > 0 {
-		apiImportBlock = "import {\n  " + strings.Join(apiImports, ",\n  ") + ",\n} from '#/api';\n"
+		apiImportBlock = "import {\n  " + strings.Join(apiImports, ",\n  ") + ",\n} from '#/api/composables/" + service.KebabName + "';\n"
 	}
 
 	_ = serviceName
@@ -438,6 +479,7 @@ import { $t } from '@vben/locales';
 import { notification } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
+import { useFormCloseGuard } from '#/composables/use-form-close-guard';
 ` + apiImportBlock)
 
 	if hasCreate {
@@ -468,7 +510,12 @@ const [BaseForm, baseFormApi] = useVbenForm({
   ],
 });
 
+// 关闭守卫:遮罩/ESC/X/取消统一,脏数据先确认(docs/form_drawer_close_guard.md)
+const closeGuard = useFormCloseGuard(baseFormApi);
+
 const [Drawer, drawerApi] = useVbenDrawer({
+  onBeforeClose: () => closeGuard.onBeforeClose(),
+
   onCancel() {
     drawerApi.close();
   },
@@ -493,6 +540,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
           ? $t('ui.notification.create_success')
           : $t('ui.notification.update_success'),
       });
+      closeGuard.markClean();
     } catch {
       notification.error({
         message: data.value?.create
@@ -505,21 +553,20 @@ const [Drawer, drawerApi] = useVbenDrawer({
     }
   },
 
-  onOpenChange(isOpen: boolean) {
+  async onOpenChange(isOpen: boolean) {
     if (isOpen) {
       data.value = drawerApi.getData<Record<string, any>>();
 
-      if (data.value.row !== undefined) {
-        baseFormApi.setValues(data.value?.row);
-      }
-
+      // 无条件回填(row 为空时以空表单起底),创建模式不残留上次编辑值
+      await baseFormApi.setValues(data.value?.row ?? {});
+      await closeGuard.syncBaseline();
       setLoading(false);
     }
   },
 });
 
 function setLoading(loading: boolean) {
-  drawerApi.setState({ confirmLoading: loading });
+  drawerApi.setState({ loading });
 }
 </script>
 
@@ -533,26 +580,46 @@ function setLoading(loading: boolean) {
 	return sb.String()
 }
 
-// vbenFormComponent 推断 useVbenForm schema 的组件类型
-func vbenFormComponent(field *ParsedField) (component, extraProps string, defaultValue *string) {
+// vbenFormComponent 推断 useVbenForm schema 的组件类型。枚举选项统一引用
+// composable 导出的 <name>List(statusList/enableBoolList 同机制),引用登记进
+// usesEnumLists 由调用方生成 import——模板/选项引用与声明必须同源。
+func vbenFormComponent(field *ParsedField, usesEnumLists map[string]bool) (component, extraProps string, defaultValue *string) {
 	inputProps := func() string {
 		return "        placeholder: $t('ui.placeholder.input'),\n        allowClear: true,"
 	}
 
 	if field.IsBoolean {
+		usesEnumLists["enableBoolList"] = true
 		dv := "false"
 		if field.Name == "isEnabled" || field.Name == "isDefault" {
 			dv = "true"
 		}
-		return "Switch", "        class: 'w-auto',", &dv
-	}
-	if isStatusField(field) {
-		dv := "'ON'"
 		return "RadioGroup",
 			"        optionType: 'button',\n" +
 				"        buttonStyle: 'solid',\n" +
 				"        class: 'flex flex-wrap',\n" +
-				"        options: statusList,",
+				"        options: enableBoolList,",
+			&dv
+	}
+	if field.IsEnum && len(field.EnumValues) > 0 {
+		listVar := field.Name + "List"
+		usesEnumLists[listVar] = true
+		dv := "'" + firstEnumOn(*field) + "'"
+		if len(field.EnumValues) <= 3 {
+			return "RadioGroup",
+				"        optionType: 'button',\n" +
+					"        buttonStyle: 'solid',\n" +
+					"        class: 'flex flex-wrap',\n" +
+					"        options: " + listVar + ",",
+				&dv
+		}
+		return "Select",
+			"        placeholder: $t('ui.placeholder.select'),\n" +
+				"        allowClear: true,\n" +
+				"        options: " + listVar + ",\n" +
+				"        showSearch: true,\n" +
+				"        filterOption: (input: string, option: any) =>\n" +
+				"          option.label.toLowerCase().includes(input.toLowerCase()),",
 			&dv
 	}
 	if field.IsInteger && strings.Contains(strings.ToLower(field.Name), "sort") {
@@ -575,7 +642,7 @@ func vbenFormRules(field *ParsedField) string {
 	case "sortOrder", "description", "remark":
 		return ""
 	}
-	if isStatusField(field) {
+	if field.IsEnum && len(field.EnumValues) > 0 {
 		return "'selectRequired'"
 	}
 	return "'required'"

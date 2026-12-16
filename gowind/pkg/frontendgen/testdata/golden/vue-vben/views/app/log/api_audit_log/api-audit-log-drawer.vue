@@ -7,6 +7,11 @@ import { $t } from '@vben/locales';
 import { notification } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
+import { useFormCloseGuard } from '#/composables/use-form-close-guard';
+import {
+  enableBoolList,
+  requestMethodList,
+} from '#/api/composables/api-audit-log';
 
 const data = ref();
 
@@ -45,12 +50,15 @@ const [BaseForm, baseFormApi] = useVbenForm({
       },
     },
     {
-      component: 'Switch',
+      component: 'RadioGroup',
       fieldName: 'isSuccess',
       label: $t('page.apiAuditLog.isSuccess'),
       defaultValue: false,
       componentProps: {
-        class: 'w-auto',
+        optionType: 'button',
+        buttonStyle: 'solid',
+        class: 'flex flex-wrap',
+        options: enableBoolList,
       },
     },
     {
@@ -64,13 +72,18 @@ const [BaseForm, baseFormApi] = useVbenForm({
       },
     },
     {
-      component: 'Input',
+      component: 'Select',
       fieldName: 'requestMethod',
       label: $t('page.apiAuditLog.requestMethod'),
-      rules: 'required',
+      defaultValue: 'GET',
+      rules: 'selectRequired',
       componentProps: {
-        placeholder: $t('ui.placeholder.input'),
+        placeholder: $t('ui.placeholder.select'),
         allowClear: true,
+        options: requestMethodList,
+        showSearch: true,
+        filterOption: (input: string, option: any) =>
+          option.label.toLowerCase().includes(input.toLowerCase()),
       },
     },
     {
@@ -86,7 +99,12 @@ const [BaseForm, baseFormApi] = useVbenForm({
   ],
 });
 
+// 关闭守卫:遮罩/ESC/X/取消统一,脏数据先确认(docs/form_drawer_close_guard.md)
+const closeGuard = useFormCloseGuard(baseFormApi);
+
 const [Drawer, drawerApi] = useVbenDrawer({
+  onBeforeClose: () => closeGuard.onBeforeClose(),
+
   onCancel() {
     drawerApi.close();
   },
@@ -111,6 +129,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
           ? $t('ui.notification.create_success')
           : $t('ui.notification.update_success'),
       });
+      closeGuard.markClean();
     } catch {
       notification.error({
         message: data.value?.create
@@ -123,21 +142,20 @@ const [Drawer, drawerApi] = useVbenDrawer({
     }
   },
 
-  onOpenChange(isOpen: boolean) {
+  async onOpenChange(isOpen: boolean) {
     if (isOpen) {
       data.value = drawerApi.getData<Record<string, any>>();
 
-      if (data.value.row !== undefined) {
-        baseFormApi.setValues(data.value?.row);
-      }
-
+      // 无条件回填(row 为空时以空表单起底),创建模式不残留上次编辑值
+      await baseFormApi.setValues(data.value?.row ?? {});
+      await closeGuard.syncBaseline();
       setLoading(false);
     }
   },
 });
 
 function setLoading(loading: boolean) {
-  drawerApi.setState({ confirmLoading: loading });
+  drawerApi.setState({ loading });
 }
 </script>
 
