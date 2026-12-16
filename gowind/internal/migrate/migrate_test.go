@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -186,4 +187,93 @@ func TestVersionedFlagValidation(t *testing.T) {
 			t.Fatalf("entDialectConst missing dialect %q", d)
 		}
 	}
+}
+
+// makeServiceLayout 搭一个最小服务骨架:cmd/server/main.go + configs,
+// 可选 ent schema(有效服务判定要求 cmd/server/main.go 存在)。
+func makeServiceLayout(t *testing.T, root, name string, withEntSchema bool) {
+	t.Helper()
+	for _, rel := range []string{
+		filepath.Join("app", name, "service", "cmd", "server"),
+		filepath.Join("app", name, "service", "configs"),
+	} {
+		if err := os.MkdirAll(filepath.Join(root, rel), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mainGo := filepath.Join(root, "app", name, "service", "cmd", "server", "main.go")
+	if err := os.WriteFile(mainGo, []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module scratch.local\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if withEntSchema {
+		schemaDir := filepath.Join(root, "app", name, "service", "internal", "data", "ent", "schema")
+		if err := os.MkdirAll(schemaDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(schemaDir, "user.go"), []byte("package schema\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestHasEntSchema ent schema 目录存在性(必须是目录而非同名文件)。
+func TestHasEntSchema(t *testing.T) {
+	root := t.TempDir()
+	makeServiceLayout(t, root, "with-ent", true)
+	makeServiceLayout(t, root, "no-ent", false)
+
+	if !hasEntSchema(root, "with-ent") {
+		t.Error("含 ent schema 的服务应返回 true")
+	}
+	if hasEntSchema(root, "no-ent") {
+		t.Error("无 ent schema 的服务应返回 false")
+	}
+	if hasEntSchema(root, "ghost") {
+		t.Error("不存在的服务应返回 false")
+	}
+}
+
+// TestResolveServiceNames 无参数枚举全部服务(无 ent schema 的被滤掉)、
+// 显式参数逐个校验、非法参数报错。
+func TestResolveServiceNames(t *testing.T) {
+	root := t.TempDir()
+	makeServiceLayout(t, root, "svc-ent", true)
+	makeServiceLayout(t, root, "svc-plain", false)
+
+	t.Run("enumerate filters ent-based", func(t *testing.T) {
+		names, err := resolveServiceNames(root, nil)
+		if err != nil {
+			t.Fatalf("enumerate: %v", err)
+		}
+		if len(names) != 1 || names[0] != "svc-ent" {
+			t.Errorf("应只含 ent 服务 svc-ent: %v", names)
+		}
+	})
+
+	t.Run("explicit valid", func(t *testing.T) {
+		names, err := resolveServiceNames(root, []string{" svc-plain "})
+		if err != nil {
+			t.Fatalf("explicit: %v", err)
+		}
+		if len(names) != 1 || names[0] != "svc-plain" {
+			t.Errorf("显式参数应 Trim 后保留: %v", names)
+		}
+	})
+
+	t.Run("errors", func(t *testing.T) {
+		if _, err := resolveServiceNames(root, []string{"  "}); err == nil {
+			t.Error("空白服务名应报错")
+		}
+		if _, err := resolveServiceNames(root, []string{"no-such"}); err == nil {
+			t.Error("不存在的服务应报错")
+		}
+		// 全是非法参数时,枚举路径下无 ent 服务应报错
+		empty := t.TempDir()
+		if _, err := resolveServiceNames(empty, nil); err == nil {
+			t.Error("无任何服务时枚举应报错")
+		}
+	})
 }

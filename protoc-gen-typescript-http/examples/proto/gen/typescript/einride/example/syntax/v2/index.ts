@@ -65,7 +65,7 @@ export type einrideexamplesyntaxv1_Message = {
   // fixed32
   fixed32: number | undefined;
   // fixed64
-  fixed64: number | undefined;
+  fixed64: string | undefined;
   // float
   float: number | undefined;
   // float_value
@@ -75,7 +75,7 @@ export type einrideexamplesyntaxv1_Message = {
   // int32_value
   int32Value: undefined | wellKnownInt32Value;
   // int64
-  int64: number | undefined;
+  int64: string | undefined;
   // int64_value
   int64Value: undefined | wellKnownInt64Value;
   // list_value
@@ -107,29 +107,29 @@ export type einrideexamplesyntaxv1_Message = {
   // optional fixed32
   optionalFixed32?: number;
   // optional fixed64
-  optionalFixed64?: number;
+  optionalFixed64?: string;
   // optional float
   optionalFloat?: number;
   // optional int32
   optionalInt32?: number;
   // optional int64
-  optionalInt64?: number;
+  optionalInt64?: string;
   // optional message
   optionalMessage?: einrideexamplesyntaxv1_Message;
   // optional sfixed32
   optionalSfixed32?: number;
   // optional sfixed64
-  optionalSfixed64?: number;
+  optionalSfixed64?: string;
   // optional sint32
   optionalSint32?: number;
   // optional sint64
-  optionalSint64?: number;
+  optionalSint64?: string;
   // optional string
   optionalString?: string;
   // optional uint32
   optionalUint32?: number;
   // optional uint64
-  optionalUint64?: number;
+  optionalUint64?: string;
   // repeated_any
   repeatedAny: undefined | wellKnownAny[];
   // repeated_bool
@@ -155,7 +155,7 @@ export type einrideexamplesyntaxv1_Message = {
   // repeated_fixed32
   repeatedFixed32: number[] | undefined;
   // repeated_fixed64
-  repeatedFixed64: number[] | undefined;
+  repeatedFixed64: string[] | undefined;
   // repeated_float
   repeatedFloat: number[] | undefined;
   // repeated_float_value
@@ -165,7 +165,7 @@ export type einrideexamplesyntaxv1_Message = {
   // repeated_int32_value
   repeatedInt32Value: undefined | wellKnownInt32Value[];
   // repeated_int64
-  repeatedInt64: number[] | undefined;
+  repeatedInt64: string[] | undefined;
   // repeated_int64_value
   repeatedInt64Value: undefined | wellKnownInt64Value[];
   // repeated_list_value
@@ -177,11 +177,11 @@ export type einrideexamplesyntaxv1_Message = {
   // repeated_sfixed32
   repeatedSfixed32: number[] | undefined;
   // repeated_sfixed64
-  repeatedSfixed64: number[] | undefined;
+  repeatedSfixed64: string[] | undefined;
   // repeated_sint32
   repeatedSint32: number[] | undefined;
   // repeated_sint64
-  repeatedSint64: number[] | undefined;
+  repeatedSint64: string[] | undefined;
   // repeated_string
   repeatedString: string[] | undefined;
   // repeated_string_value
@@ -193,7 +193,7 @@ export type einrideexamplesyntaxv1_Message = {
   // repeated_uint32_value
   repeatedUint32Value: undefined | wellKnownUInt32Value[];
   // repeated_uint64
-  repeatedUint64: number[] | undefined;
+  repeatedUint64: string[] | undefined;
   // repeated_uint64_value
   repeatedUint64Value: undefined | wellKnownUInt64Value[];
   // repeated_value
@@ -201,11 +201,11 @@ export type einrideexamplesyntaxv1_Message = {
   // sfixed32
   sfixed32: number | undefined;
   // sfixed64
-  sfixed64: number | undefined;
+  sfixed64: string | undefined;
   // sint32
   sint32: number | undefined;
   // sint64
-  sint64: number | undefined;
+  sint64: string | undefined;
   // string
   string: string | undefined;
   // string_value
@@ -217,7 +217,7 @@ export type einrideexamplesyntaxv1_Message = {
   // uint32_value
   uint32Value: undefined | wellKnownUInt32Value;
   // uint64
-  uint64: number | undefined;
+  uint64: string | undefined;
   // uint64_value
   uint64Value: undefined | wellKnownUInt64Value;
   // value

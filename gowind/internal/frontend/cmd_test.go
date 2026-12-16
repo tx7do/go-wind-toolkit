@@ -68,3 +68,65 @@ func TestExpandErrorI18N(t *testing.T) {
 		t.Fatalf("展开结果缺项: %v", files)
 	}
 }
+
+// TestParseModulePathMap JSON 对象直传与 @文件 两种形态;非法 JSON 报错。
+func TestParseModulePathMap(t *testing.T) {
+	if m, err := parseModulePathMap(""); err != nil || m != nil {
+		t.Errorf("空参数应返回 nil,nil: %v %v", m, err)
+	}
+	m, err := parseModulePathMap(`{"role":"permission/role"}`)
+	if err != nil || m["role"] != "permission/role" {
+		t.Errorf("JSON 直传解析失败: %v %v", m, err)
+	}
+
+	f := filepath.Join(t.TempDir(), "map.json")
+	if err := os.WriteFile(f, []byte(`{"role":"permission/role"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err = parseModulePathMap("@" + f)
+	if err != nil || m["role"] != "permission/role" {
+		t.Errorf("@文件解析失败: %v %v", m, err)
+	}
+
+	if _, err := parseModulePathMap(`not-json`); err == nil {
+		t.Error("非法 JSON 应报错")
+	}
+	if _, err := parseModulePathMap("@/nonexistent/no-such-file.json"); err == nil {
+		t.Error("@缺失文件应报错")
+	}
+}
+
+// TestParseRouterModules auto/空→自动检测(nil);JSON 数组→配置;
+// 非法 JSON 报错。
+func TestParseRouterModules(t *testing.T) {
+	for _, raw := range []string{"", "auto"} {
+		mods, err := parseRouterModules(raw)
+		if err != nil || mods != nil {
+			t.Errorf("raw=%q 应返回 nil,nil: %v %v", raw, mods, err)
+		}
+	}
+	mods, err := parseRouterModules(`[{"moduleKey":"permission","moduleDisplayName":"权限管理","serviceTags":["RoleService"]}]`)
+	if err != nil || len(mods) != 1 || mods[0].ModuleKey != "permission" {
+		t.Errorf("JSON 数组解析失败: %v %v", mods, err)
+	}
+	if _, err := parseRouterModules(`{"not":"array"}`); err == nil {
+		t.Error("对象形态应报错(需要数组)")
+	}
+}
+
+// TestReadJSONArg 非 @ 前缀原样返回,@前缀读文件。
+func TestReadJSONArg(t *testing.T) {
+	if got, _ := readJSONArg(`{"a":1}`, "--flag"); got != `{"a":1}` {
+		t.Errorf("直传应原样返回: %q", got)
+	}
+	f := filepath.Join(t.TempDir(), "arg.json")
+	if err := os.WriteFile(f, []byte(`{"b":2}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := readJSONArg("@"+f, "--flag"); got != `{"b":2}` {
+		t.Errorf("@文件应读出内容: %q", got)
+	}
+	if _, err := readJSONArg("@/nonexistent/x.json", "--flag"); err == nil {
+		t.Error("@缺失文件应报错")
+	}
+}

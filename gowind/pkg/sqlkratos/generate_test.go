@@ -13,6 +13,8 @@ import (
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
+
+	"github.com/tx7do/go-wind-toolkit/gowind/pkg/sqlproto"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -475,4 +477,77 @@ func TestGenerate_MySQLSeededTable(t *testing.T) {
 	// Raw 直接来自 information_schema.COLUMNS.COLUMN_TYPE,少一环映射就退回有符号。
 	assert.Contains(t, content, "optional uint64 uid = 3")
 	assert.Contains(t, content, "optional uint32 score = 4")
+}
+
+// testDDLText 两表最小 DDL:PlanTables/dry-run 夹具。
+const testDDLText = `
+CREATE TABLE users (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(64) NOT NULL COMMENT '用户名'
+) COMMENT='用户表';
+
+CREATE TABLE roles (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(32) NOT NULL
+);
+`
+
+// TestPlanTables_DDLText 无副作用预览:表集合、include/exclude 过滤、
+// 预览后 proto 输出目录不残留。
+func TestPlanTables_DDLText(t *testing.T) {
+	ctx := context.Background()
+	tmpDir := t.TempDir()
+
+	opts := GeneratorOptions{
+		Source:      "text://" + testDDLText,
+		OutputPath:  tmpDir,
+		ModuleName:  "test-project",
+		ServiceName: "core",
+		// 库层不补默认值,CLI 层默认 grpc;proto 解析按 server 循环驱动,
+		// 空 Servers 会让 PlanTables 静默返回空集。
+		Servers: []string{"grpc"},
+	}
+
+	tables, err := PlanTables(ctx, opts)
+	if err != nil {
+		t.Fatalf("PlanTables: %v", err)
+	}
+	if len(tables) != 2 {
+		t.Fatalf("应解析出 2 张表, got %d: %v", len(tables), tableNames(tables))
+	}
+
+	// 预览零副作用:api/protos 目录不应残留
+	if _, err := os.Stat(filepath.Join(tmpDir, "api")); !os.IsNotExist(err) {
+		t.Errorf("PlanTables 不应留下 api 输出目录: %v", err)
+	}
+
+	// include 过滤只留命中表
+	opts.IncludedTables = []string{"users"}
+	tables, err = PlanTables(ctx, opts)
+	if err != nil {
+		t.Fatalf("PlanTables(include): %v", err)
+	}
+	if len(tables) != 1 || tables[0].Name != "users" {
+		t.Errorf("include 过滤应只剩 users: %v", tableNames(tables))
+	}
+
+	// exclude 过滤剔除命中表
+	opts.IncludedTables = nil
+	opts.ExcludedTables = []string{"users"}
+	tables, err = PlanTables(ctx, opts)
+	if err != nil {
+		t.Fatalf("PlanTables(exclude): %v", err)
+	}
+	if len(tables) != 1 || tables[0].Name != "roles" {
+		t.Errorf("exclude 过滤应只剩 roles: %v", tableNames(tables))
+	}
+}
+
+// tableNames 取表名列表(诊断输出用)。
+func tableNames(tables sqlproto.TableDataArray) []string {
+	var names []string
+	for _, td := range tables {
+		names = append(names, td.Name)
+	}
+	return names
 }
