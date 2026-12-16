@@ -10,14 +10,12 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"syscall"
 
 	"github.com/spf13/cobra"
 
-	"github.com/tx7do/go-wind-toolkit/gowind/internal/build"
 	"github.com/tx7do/go-wind-toolkit/gowind/internal/pkg"
 )
 
@@ -136,11 +134,11 @@ func runService(ctx context.Context, serviceWorkPath string) error {
 	defer stop()
 
 	name := deriveWatchServiceName(serviceWorkPath)
-	binPath, err := build.ResolveOutputPath(name, serviceWorkPath, runtime.GOOS, runtime.GOARCH, false)
+	binPath, err := resolveOutputPath(name, serviceWorkPath)
 	if err != nil {
 		return err
 	}
-	if err = build.BuildBinary(sigCtx, serviceWorkPath, binPath, runtime.GOOS, runtime.GOARCH, build.BuildOptions{}); err != nil {
+	if err = buildBinary(sigCtx, serviceWorkPath, binPath); err != nil {
 		return err
 	}
 
@@ -197,11 +195,11 @@ func runAllServices(ctx context.Context, root string, names []string) error {
 	procs := make([]serviceProc, 0, len(names))
 	for _, name := range names {
 		svcDir := filepath.Join(root, "app", name, "service")
-		binPath, err := build.ResolveOutputPath(name, svcDir, runtime.GOOS, runtime.GOARCH, false)
+		binPath, err := resolveOutputPath(name, svcDir)
 		if err != nil {
 			return fmt.Errorf("resolve output for service '%s' failed: %w", name, err)
 		}
-		if err = build.BuildBinary(sigCtx, svcDir, binPath, runtime.GOOS, runtime.GOARCH, build.BuildOptions{}); err != nil {
+		if err = buildBinary(sigCtx, svcDir, binPath); err != nil {
 			return fmt.Errorf("build for service '%s' failed: %w", name, err)
 		}
 		procs = append(procs, serviceProc{name: name, svcDir: svcDir, binPath: binPath})

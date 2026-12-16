@@ -43,7 +43,7 @@ cd gowind-uiapp && go build -o gowind-uiapp .
 | `dev buf` | `gow api` |
 | `dev ent` | `gow ent [service]` |
 | `dev wire` | `gow wire [service]` |
-| `dev tidy` | `go mod tidy`（`gow generate`/`gow run`/`gow build` 等命令执行前自动执行） |
+| `dev tidy` | `go mod tidy`（`gow generate`/`gow run` 等命令执行前自动执行） |
 
 ---
 

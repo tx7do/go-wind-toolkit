@@ -157,27 +157,6 @@ How watch mode works:
 - Consecutive saves are merged with a 500ms debounce; a **failed rebuild keeps the old process running**, and the next save retries automatically
 - Shutdown sends SIGTERM first (killed after a 5s grace period); `.proto` changes only trigger a restart — run `gow api` first to regenerate code
 
-### Build Services
-
-```shell
-# Build every service into each service's bin/ directory
-gow build
-
-# Build specific services
-gow build admin user
-
-# Cross compile (full GOOS×GOARCH matrix, binaries carry a _<goos>_<goarch> suffix)
-gow build --os linux,windows --arch amd64,arm64
-
-# Stamp a version and produce slim binaries
-gow build --version v1.2.3 --strip --trimpath
-
-# Custom ldflags and output directory
-gow build -o ./dist --ldflags "-X main.commit=$(git rev-parse --short HEAD)"
-```
-
-`--version` injects the `version` variable of each service's `main` package via `-ldflags "-X main.version=..."` (the scaffold template generates it by default).
-
 ### Check Version
 
 ```shell
@@ -387,7 +366,7 @@ skips the prompt for scripts.
 
 - One-click creation of standard Kratos projects
 - One-click addition of multi-protocol microservices (gRPC + REST)
-- Hot-reload service runner and cross compilation (`gow run --watch` / `gow build`)
+- Hot-reload service runner (`gow run --watch`)
 - Database-driven CRUD code generation (proto, ORM, service, server, wire, config)
 - Automatic Ent / GORM model generation
 - Reverse: dump ent schema to DDL (`gow migrate`, offline, no database needed)

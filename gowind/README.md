@@ -283,19 +283,6 @@ gow extract admin user -o role --orm gorm
 gow run [service-name]
 ```
 
-### `gow build` — 编译服务（支持交叉编译）
-
-```shell
-# 编译全部服务(默认输出到各服务 bin/ 目录)
-gow build
-
-# 编译指定服务
-gow build admin
-
-# 交叉编译:GOOS×GOARCH 全组合,产物带 _<goos>_<goarch> 后缀;--out 集中到单目录
-gow build --os linux,windows --arch amd64 --out ./dist
-```
-
 ### `gow ent` — Ent 代码生成
 
 ```shell

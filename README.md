@@ -157,27 +157,6 @@ watch 模式说明：
 - 500ms 防抖合并连续保存；**编译失败保持旧进程运行**，修复后下次保存自动重试
 - 停止时先 SIGTERM 优雅退出（5s 宽限后强杀）；`.proto` 变更只触发重启，需先 `gow api` 重新生成
 
-### 编译服务
-
-```shell
-# 编译全部服务到各服务 bin/ 目录
-gow build
-
-# 编译指定服务
-gow build admin user
-
-# 交叉编译(GOOS×GOARCH 全组合,产物带 _<goos>_<goarch> 后缀)
-gow build --os linux,windows --arch amd64,arm64
-
-# 注入版本号并产出精简二进制
-gow build --version v1.2.3 --strip --trimpath
-
-# 自定义 ldflags 与输出目录
-gow build -o ./dist --ldflags "-X main.commit=$(git rev-parse --short HEAD)"
-```
-
-`--version` 通过 `-ldflags "-X main.version=..."` 注入到各服务 `main` 包的 `version` 变量（脚手架模板默认生成该变量）。
-
 ### 查看版本
 
 ```shell
@@ -379,7 +358,7 @@ gow extract admin user -o role --yes
 
 - 一键创建 Kratos 标准项目
 - 一键添加多协议微服务（gRPC + REST）
-- 服务热重载运行与交叉编译（`gow run --watch` / `gow build`）
+- 服务热重载运行（`gow run --watch`）
 - 数据库驱动 CRUD 代码生成（proto、ORM、service、server、wire、config）
 - 自动生成 Ent / GORM 模型
 - ent schema 逆向导出 DDL（`gow migrate`，离线、免连库）

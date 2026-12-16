@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -17,8 +16,6 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
-
-	"github.com/tx7do/go-wind-toolkit/gowind/internal/build"
 )
 
 const (
@@ -119,13 +116,13 @@ func watchServices(root string, targets []watchTarget) error {
 	// 下次文件变更时 refresh 会重试。
 	started := 0
 	for _, t := range targets {
-		binPath, err := build.ResolveOutputPath(t.name, t.dir, runtime.GOOS, runtime.GOARCH, false)
+		binPath, err := resolveOutputPath(t.name, t.dir)
 		if err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "\033[31mERROR: resolve output for service '%s' failed: %s\033[m\n", t.name, err.Error())
 			continue
 		}
 		m.binPath[t.name] = binPath
-		if err = build.BuildBinary(m.ctx, t.dir, binPath, runtime.GOOS, runtime.GOARCH, build.BuildOptions{}); err != nil {
+		if err = buildBinary(m.ctx, t.dir, binPath); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "\033[31mERROR: build for service '%s' failed: %s\033[m\n", t.name, err.Error())
 			continue
 		}
@@ -395,7 +392,7 @@ func (m *watchManager) refresh(name string) {
 	}
 
 	tmpPath := binPath + ".next"
-	if err := build.BuildBinary(m.ctx, t.dir, tmpPath, runtime.GOOS, runtime.GOARCH, build.BuildOptions{}); err != nil {
+	if err := buildBinary(m.ctx, t.dir, tmpPath); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "\033[31mERROR: rebuild for service '%s' failed, keeping old process: %s\033[m\n", name, err.Error())
 		return
 	}

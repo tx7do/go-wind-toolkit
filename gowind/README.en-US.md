@@ -281,20 +281,6 @@ gow extract admin user -o role --orm gorm
 gow run [service-name]
 ```
 
-### `gow build` — Build Services (cross-compilation supported)
-
-```shell
-# Build every service (output goes to each service's bin/ directory by default)
-gow build
-
-# Build selected services
-gow build admin
-
-# Cross compilation: every GOOS×GOARCH combination, binaries carry a
-# _<goos>_<goarch> suffix; --out redirects all output into one directory
-gow build --os linux,windows --arch amd64 --out ./dist
-```
-
 ### `gow ent` — Ent Code Generation
 
 ```shell
