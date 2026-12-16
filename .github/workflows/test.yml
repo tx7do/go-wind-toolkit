@@ -41,8 +41,12 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v6
         with:
-          # 取各模块里最高的 go 指令要求(gowind-uiapp 1.25.6)
-          go-version-file: gowind-uiapp/go.mod
+          # 固定版本而非 go-version-file(gowind-uiapp 1.25.6 会装出 1.26.0):
+          # compile_e2e 的 scratch 模块对上游 tx7do/go-crud 走 tidy 自动选版,
+          # go-crud v0.2.6 起 go 指令要求 ≥1.26.4,1.26.0+GOTOOLCHAIN=local
+          # 会拒绝解析(run 49698691932)。与开发机 1.27.5 对齐;升级 Go 时
+          # 同步改这里与下方 mysql 作业。
+          go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
 
       - name: Setup Node
@@ -186,7 +190,8 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v6
         with:
-          go-version-file: gowind-uiapp/go.mod
+          # 与矩阵作业保持同版本(见其注释:go-crud v0.2.6 起要求 ≥1.26.4)
+          go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
 
       # 同矩阵作业:-count=1 防 Go 测试结果缓存;TestRepoClone 不在本包路径里,这个

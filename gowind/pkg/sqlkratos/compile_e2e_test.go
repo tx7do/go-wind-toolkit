@@ -88,7 +88,15 @@ func runCompileVariant(t *testing.T, v compileVariant) {
 
 	// go.mod 先行:ent 变体预置 entgo require(ent 代码生成经 `go run
 	// entgo.io/ent/cmd/ent`,无 require 时在 tidy 之前跑不了)。
+	//
+	// go-crud 家族显式 pin 而非让 tidy 自动选 latest:scratch 是一次性模块,
+	// 每次 tidy 都挑上游最新版;go-crud v0.2.6 起抬了 go 指令要求(≥1.26.4),
+	// 上游某天再抬而 CI 的 Go 版本没跟上,门禁就会被环境问题打爆
+	// (run 49698691932:1.26.0+GOTOOLCHAIN=local 下 tidy 拒绝解析,四变体
+	// 全红)。pin 与生成代码实测对齐的版本,升级由对上游的真实耦合演进主动
+	// 驱动;变体用不到的子模块由 tidy 自动清出 require。
 	gomod := "module " + module + "\n\ngo 1.24\n"
+	gomod += "\nrequire (\n\tgithub.com/tx7do/go-crud/api v0.0.7\n\tgithub.com/tx7do/go-crud/entgo v0.2.6\n\tgithub.com/tx7do/go-crud/gorm v0.0.26\n)\n"
 	if v.entCodegen {
 		gomod += "\nrequire entgo.io/ent v0.14.5\n"
 	}
