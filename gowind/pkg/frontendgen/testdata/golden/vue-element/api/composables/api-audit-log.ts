@@ -1,16 +1,15 @@
 import { computed } from "vue";
 import { $t } from "@go-wind/admin-element";
 import {
-  useMutation,
-  type UseMutationOptions,
   useQuery,
   type UseQueryOptions,
 } from "@tanstack/vue-query";
 import type {
   auditservicev1_ListApiAuditLogResponse,
+  auditservicev1_GetApiAuditLogRequest,
   auditservicev1_ApiAuditLog,
 } from "@/api/generated/admin/service/v1";
-import { makeUpdateMask, type PaginationQuery } from "@go-wind/admin-core";
+import { type PaginationQuery } from "@go-wind/admin-core";
 import { apiClient } from "@/api/client";
 import { queryClient } from "@/plugins/vue-query";
 

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/vue-query";
 import type {
   identityservicev1_ListOrgUnitResponse,
+  identityservicev1_GetOrgUnitRequest,
   identityservicev1_OrgUnit,
   identityservicev1_DeleteOrgUnitRequest,
 } from "@/api/generated/admin/service/v1";

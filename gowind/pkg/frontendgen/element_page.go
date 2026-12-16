@@ -110,6 +110,11 @@ func elementPageCode(service *ParsedService, serviceName, modulePath string) str
 	crudPaths := GetCrudPaths(service)
 	hasList := crudPaths.List != nil
 	hasDelete := crudPaths.Delete != nil
+	hasCreate := crudPaths.Create != nil
+	hasUpdate := crudPaths.Update != nil
+	// 只读服务(无 Create/Update)没有编辑抽屉:页面不引 Drawer、不挂
+	// add/edit 处理,操作列去掉编辑钮。
+	hasDrawer := hasCreate || hasUpdate
 	if !hasList {
 		return "// " + service.TagName + " 没有 List 操作，无法生成列表页面"
 	}
@@ -182,18 +187,29 @@ func elementPageCode(service *ParsedService, serviceName, modulePath string) str
 		columnCodes = append(columnCodes, col)
 	}
 
-	// 操作列
-	columnCodes = append(columnCodes, `      {
+	// 操作列:编辑钮只在有编辑抽屉时出现,删除钮只在有 Delete 时出现;
+	// 两者皆无(纯 List/Get)则整个操作列省略。
+	var actionButtons []string
+	if hasDrawer {
+		actionButtons = append(actionButtons,
+			`          { name: "edit", label: $t("common.button.edit"), icon: "lucide:pen-line" },`)
+	}
+	if hasDelete {
+		actionButtons = append(actionButtons,
+			`          { name: "delete", label: $t("common.button.delete"), icon: "lucide:trash-2", attrs: { type: "danger" } },`)
+	}
+	if len(actionButtons) > 0 {
+		columnCodes = append(columnCodes, `      {
         prop: "action",
         label: $t("common.table.action"),
         fixed: "right",
         width: 150,
         cellType: "tool",
         buttons: [
-          { name: "edit", label: $t("common.button.edit"), icon: "lucide:pen-line" },
-          { name: "delete", label: $t("common.button.delete"), icon: "lucide:trash-2", attrs: { type: "danger" } },
+` + strings.Join(actionButtons, "\n") + `
         ],
       },`)
+	}
 
 	// 模板中的 slot 定义。slot 与 import 必须同源:模板引用了谁,脚本就得导入谁,
 	// 反之导入没被用到的符号也是多余的。
@@ -254,16 +270,41 @@ func elementPageCode(service *ParsedService, serviceName, modulePath string) str
 		tagImport = "import { ElTag } from \"element-plus\";\n"
 	}
 
+	// 抽屉装配(模板/导入/handlers)只在有编辑抽屉时出现
+	pageEvents := ""
+	drawerTemplate := ""
+	drawerImport := ""
+	drawerRefLine := ""
+	drawerHandlers := ""
+	toolbarRight := ""
+	if hasDrawer {
+		pageEvents = ` @add="handleAdd" @edit="handleEdit"`
+		drawerTemplate = "\n    <!-- 新增/编辑抽屉 -->\n    <" + modelPascal + "Drawer ref=\"drawerRef\" @success=\"handleSuccess\" />\n"
+		drawerImport = "import " + modelPascal + "Drawer from \"./" + service.KebabName + "-drawer.vue\";\n"
+		drawerRefLine = "\nconst drawerRef = ref();"
+		drawerHandlers = `
+function handleAdd() {
+  drawerRef.value?.open();
+}
+
+function handleEdit(row: any) {
+  drawerRef.value?.open(row);
+}
+
+function handleSuccess() {
+  pageRef.value?.refresh();
+}
+`
+		toolbarRight = `    toolbarRight: ["add"],`
+	}
+
 	var sb strings.Builder
 	sb.WriteString(`<template>
   <div class="app-container h-full flex flex-1 flex-col">
-    <ProPage ref="pageRef" :config="pageConfig" @add="handleAdd" @edit="handleEdit">
+    <ProPage ref="pageRef" :config="pageConfig"` + pageEvents + `>
 ` + strings.Join(slotCodes, "\n\n") + `
     </ProPage>
-
-    <!-- 新增/编辑抽屉 -->
-` + "    \n" + `    <` + modelPascal + `Drawer ref="drawerRef" @success="handleSuccess" />
-  </div>
+` + drawerTemplate + `  </div>
 </template>
 
 <script lang="ts" setup>
@@ -271,16 +312,14 @@ import { ref, computed } from "vue";
 ` + tagImport + `
 import ProPage from "@/components/Pro/ProPage/index.vue";
 import type { ProPageConfig } from "@/components/Pro/ProPage/types";
-import ` + modelPascal + `Drawer from "./` + service.KebabName + `-drawer.vue";
-
+` + drawerImport + `
 import {
   ` + strings.Join(composableImports, ",\n  ") + `,
 } from "@/api/composables/` + service.KebabName + `";
 import { PaginationQuery } from "@go-wind/admin-core";
 import { $t } from "@go-wind/admin-element";
 ` + deleteLine + `
-const pageRef = ref();
-const drawerRef = ref();
+const pageRef = ref();` + drawerRefLine + `
 
 const pageConfig = computed<ProPageConfig>(() => ({
   skeleton: true,
@@ -303,7 +342,7 @@ const pageConfig = computed<ProPageConfig>(() => ({
       return { items: result.items || [], total: result.total || 0 };
     },` + deleteAction + `
     toolbar: [],
-    toolbarRight: ["add"],
+` + toolbarRight + `
     defaultToolbar: ["refresh", "filter"],
     tableAttrs: { border: true, stripe: false },
     columns: [
@@ -311,19 +350,7 @@ const pageConfig = computed<ProPageConfig>(() => ({
     ],
   },
 }));
-
-function handleAdd() {
-  drawerRef.value?.open();
-}
-
-function handleEdit(row: any) {
-  drawerRef.value?.open(row);
-}
-
-function handleSuccess() {
-  pageRef.value?.refresh();
-}
-</script>
+` + drawerHandlers + `</script>
 
 <style lang="scss" scoped>
 .app-container {
@@ -539,11 +566,23 @@ func elementDrawerCode(service *ParsedService) string {
 		updateLine = "const { mutateAsync: update" + modelPascal + " } = useUpdate" + modelPascal + "();"
 	}
 
+	// useDrawerForm 的 createFn/updateFn 按服务能力条件发射——纯 List/Get 服务
+	// (如日志审计)没有 Create/Update,无条件发射会引用未声明的标识符
+	// (TS2304,由 scratch 宿主 vue-tsc 验证抓出)。
+	var crudFnLines []string
+	if hasCreate {
+		crudFnLines = append(crudFnLines, "  createFn: create"+modelPascal+",")
+	}
+	if hasUpdate {
+		crudFnLines = append(crudFnLines, "  updateFn: (id, values) => update"+modelPascal+"({ id, values }),")
+	}
+	crudFnBlock := strings.Join(crudFnLines, "\n")
+
 	var sb strings.Builder
 	sb.WriteString(`<template>
   <ProModal
     v-model:visible="drawer.visible.value"
-    :close-guard="drawer.guard"
+    :close-guard="drawer.closeGuard"
     :title="drawer.title.value"
     :config="{
       component: 'drawer',
@@ -594,8 +633,7 @@ const drawer = useDrawerForm({
   defaults: {
 ` + strings.Join(formDataDefaults, "\n") + `
   },
-  createFn: create` + modelPascal + `,
-  updateFn: (id, values) => update` + modelPascal + `({ id, values }),
+` + crudFnBlock + `
 });
 
 // 表单验证规则

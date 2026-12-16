@@ -51,7 +51,11 @@ func generateVben(opts Options) []GeneratedFile {
 			})
 		}
 
-		if hasType(TypeDrawer) {
+		// 只读服务(无 Create/Update)不生成编辑抽屉:没有可提交的表单,
+		// 与 ele 侧同款门控。
+		crudPaths := GetCrudPaths(service)
+		hasDrawer := crudPaths.Create != nil || crudPaths.Update != nil
+		if hasType(TypeDrawer) && hasDrawer {
 			files = append(files, GeneratedFile{
 				Path:        "views/app/" + modulePath + "/" + fileName + "-drawer.vue",
 				Content:     vbenDrawerCode(service, serviceName),

@@ -45,7 +45,10 @@ func vbenComposableCode(service *ParsedService, serviceName string) string {
 	}
 	sb.WriteString("} from '#/api/generated/" + serviceName + "/service/v1';\n\n")
 
-	sb.WriteString(`import {
+	// tanstack 导入按变更能力裁剪(vben 宿主 noUnusedLocals)
+	mutationDeps := hasCreate || hasUpdate || hasDelete
+	if mutationDeps {
+		sb.WriteString(`import {
   useMutation,
   type UseMutationOptions,
   useQuery,
@@ -53,10 +56,22 @@ func vbenComposableCode(service *ParsedService, serviceName string) string {
 } from '@tanstack/vue-query';
 
 `)
+	} else {
+		sb.WriteString(`import {
+  useQuery,
+  type UseQueryOptions,
+} from '@tanstack/vue-query';
+
+`)
+	}
 
 	sb.WriteString("import { apiClient } from '#/api/client';\n")
 	sb.WriteString("import { queryClient } from '#/plugins/vue-query';\n")
-	sb.WriteString("import { makeUpdateMask, type PaginationQuery } from '@go-wind/admin-core';\n\n")
+	if hasUpdate {
+		sb.WriteString("import { makeUpdateMask, type PaginationQuery } from '@go-wind/admin-core';\n\n")
+	} else {
+		sb.WriteString("import { type PaginationQuery } from '@go-wind/admin-core';\n\n")
+	}
 
 	sb.WriteString("// ==============================\n")
 	sb.WriteString("// " + service.ModelName + " 管理\n")

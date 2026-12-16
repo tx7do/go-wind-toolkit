@@ -1,24 +1,26 @@
 <script lang="ts" setup>
 import type { VxeGridProps } from '#/adapter/vxe-table';
 
-import { h } from 'vue';
-
 import { Page, useVbenDrawer, type VbenFormProps } from '@vben/common-ui';
-import { LucideFilePenLine, LucideTrash2 } from '@vben/icons';
+
+import { h } from 'vue';
 
 import { notification } from 'ant-design-vue';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { LucideFilePenLine, LucideTrash2, } from '@vben/icons';
+
 import TableActions from '#/components/TableActions.vue';
 import type { TableAction } from '#/components/TableActions.vue';
 import TableAddButton from '#/components/TableAddButton.vue';
 import TableExportButton from '#/components/TableExportButton.vue';
-import { type identityservicev1_OrgUnit as OrgUnit } from '#/api/composables/org-unit';
+
+import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import type { identityservicev1_OrgUnit as OrgUnit } from '#/api/generated/admin/service/v1';
 import {
   fetchListOrgUnits,
-  PaginationQuery,
   useDeleteOrgUnit,
 } from '#/api/composables/org-unit';
+import { PaginationQuery } from '@go-wind/admin-core';
 import { $t } from '#/locales';
 
 import OrgUnitDrawer from './org-unit-drawer.vue';

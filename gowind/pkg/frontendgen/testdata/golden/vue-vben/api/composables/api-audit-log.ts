@@ -7,15 +7,13 @@ import type {
 } from '#/api/generated/admin/service/v1';
 
 import {
-  useMutation,
-  type UseMutationOptions,
   useQuery,
   type UseQueryOptions,
 } from '@tanstack/vue-query';
 
 import { apiClient } from '#/api/client';
 import { queryClient } from '#/plugins/vue-query';
-import { makeUpdateMask, type PaginationQuery } from '@go-wind/admin-core';
+import { type PaginationQuery } from '@go-wind/admin-core';
 
 // ==============================
 // ApiAuditLog 管理

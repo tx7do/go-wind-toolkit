@@ -17,7 +17,6 @@
     </ProPage>
 
     <!-- 新增/编辑抽屉 -->
-    
     <DictTypeDrawer ref="drawerRef" @success="handleSuccess" />
   </div>
 </template>

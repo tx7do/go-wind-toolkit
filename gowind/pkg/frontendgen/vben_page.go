@@ -86,12 +86,24 @@ func vbenPageCode(service *ParsedService, serviceName, modulePath string) string
 	crudPaths := GetCrudPaths(service)
 	hasList := crudPaths.List != nil
 	hasDelete := crudPaths.Delete != nil
+	hasCreate := crudPaths.Create != nil
+	hasUpdate := crudPaths.Update != nil
+	// 只读服务(无 Create/Update)没有编辑抽屉:页面不引 Drawer、不挂
+	// 创建/编辑入口,操作列描述符按剩余动作生成。
+	hasDrawer := hasCreate || hasUpdate
 	if !hasList {
 		return "<!-- " + service.TagName + " 没有 List 操作，无法生成列表页面 -->"
 	}
 
 	hasStatusEnum := anyStatusField(service.Fields)
 	hasBool := anyBoolField(service.Fields)
+	hasActionColumn := hasDrawer || hasDelete
+	// gridApi 被 drawer 关闭重载与删除后刷新消费;两者皆无时解构它就是 TS6133
+	needsGridApi := hasDrawer || hasDelete
+	gridApiDestructure := ""
+	if needsGridApi {
+		gridApiDestructure = ", gridApi"
+	}
 
 	// 搜索表单 schema
 	var formSchemaItems []string
@@ -172,13 +184,15 @@ func vbenPageCode(service *ParsedService, serviceName, modulePath string) string
 		}
 	}
 
-	columnItems = append(columnItems, "    {\n"+
-		"      title: $t('ui.table.action'),\n"+
-		"      field: 'action',\n"+
-		"      fixed: 'right',\n"+
-		"      slots: { default: 'action' },\n"+
-		"      width: 140,\n"+
-		"    },")
+	if hasActionColumn {
+		columnItems = append(columnItems, "    {\n"+
+			"      title: $t('ui.table.action'),\n"+
+			"      field: 'action',\n"+
+			"      fixed: 'right',\n"+
+			"      slots: { default: 'action' },\n"+
+			"      width: 140,\n"+
+			"    },")
+	}
 
 	// 布尔字段 slot 模板
 	var boolSlotTemplates []string
@@ -204,9 +218,9 @@ func vbenPageCode(service *ParsedService, serviceName, modulePath string) string
 	}
 
 	// 导入列表:全部指向本服务 composable 文件(#/api 是宿主的聚合 barrel,
-	// 生成的 composable 并未登记进去,引 barrel 会解析失败)
-	typeImport := "type " + prefix + "_" + modelPascal + " as " + modelPascal
-	apiImports := []string{"fetchList" + modelPascal + "s", "PaginationQuery"}
+	// 生成的 composable 并未登记进去,引 barrel 会解析失败);模型类型与
+	// PaginationQuery 不走 composable(它不 re-export),直取各自源模块。
+	apiImports := []string{"fetchList" + modelPascal + "s"}
 	if hasDelete {
 		apiImports = append(apiImports, "useDelete"+modelPascal)
 	}
@@ -225,29 +239,88 @@ func vbenPageCode(service *ParsedService, serviceName, modulePath string) string
 	}
 	menuTitleKey := "menu." + domainKey + "." + modelCamel
 
+	// 组件导入按能力裁剪:TableActions 需有动作列、TableAddButton 需有创建;
+	// notification/Lucide 图标只被对应动作引用,无动作时不导入(免 TS6133);
+	// useVbenDrawer 只在有编辑抽屉时引入。
+	var componentImports string
+	if hasDrawer {
+		componentImports += "import { Page, useVbenDrawer, type VbenFormProps } from '@vben/common-ui';\n\n"
+	} else {
+		componentImports += "import { Page, type VbenFormProps } from '@vben/common-ui';\n\n"
+	}
+	if hasActionColumn {
+		componentImports += "import { h } from 'vue';\n\n"
+	}
+	if hasDelete {
+		componentImports += "import { notification } from 'ant-design-vue';\n\n"
+	}
+	if hasActionColumn {
+		iconImports := "import {"
+		if hasDrawer {
+			iconImports += " LucideFilePenLine,"
+		}
+		if hasDelete {
+			iconImports += " LucideTrash2,"
+		}
+		iconImports += " } from '@vben/icons';\n\n"
+		componentImports += iconImports +
+			"import TableActions from '#/components/TableActions.vue';\n" +
+			"import type { TableAction } from '#/components/TableActions.vue';\n"
+	}
+	if hasDrawer {
+		componentImports += "import TableAddButton from '#/components/TableAddButton.vue';\n"
+	}
+	componentImports += "import TableExportButton from '#/components/TableExportButton.vue';\n"
+
+	drawerWiring := ""
+	if hasDrawer {
+		drawerWiring = `
+const [Drawer, drawerApi] = useVbenDrawer({
+  connectedComponent: ` + modelPascal + `Drawer,
+
+  onOpenChange(isOpen: boolean) {
+    if (!isOpen) {
+      gridApi.reload();
+    }
+  },
+});
+
+function openDrawer(create: boolean, row?: any) {
+  drawerApi.setData({
+    create,
+    row,
+  });
+  drawerApi.open();
+}
+
+/* 创建 */
+function handleCreate() {
+  openDrawer(true);
+}
+
+/* 编辑 */
+function handleEdit(row: any) {
+  openDrawer(false, row);
+}
+`
+	}
+
 	var sb strings.Builder
 	sb.WriteString(`<script lang="ts" setup>
 import type { VxeGridProps } from '#/adapter/vxe-table';
 
-import { h } from 'vue';
-
-import { Page, useVbenDrawer, type VbenFormProps } from '@vben/common-ui';
-import { LucideFilePenLine, LucideTrash2 } from '@vben/icons';
-
-import { notification } from 'ant-design-vue';
-
+` + componentImports + `
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import TableActions from '#/components/TableActions.vue';
-import type { TableAction } from '#/components/TableActions.vue';
-import TableAddButton from '#/components/TableAddButton.vue';
-import TableExportButton from '#/components/TableExportButton.vue';
 `)
 
-	_ = serviceName // serviceName 由类型导入路径使用
-	sb.WriteString("import { " + typeImport + " } from '#/api/composables/" + fileName + "';\n")
+	_ = serviceName // 类型直取生成的客户端模块(composable 不 re-export 模型/分页类型)
+	sb.WriteString("import type { " + prefix + "_" + modelPascal + " as " + modelPascal + " } from '#/api/generated/" + serviceName + "/service/v1';\n")
 	sb.WriteString("import {\n  " + strings.Join(apiImports, ",\n  ") + ",\n} from '#/api/composables/" + fileName + "';\n")
+	sb.WriteString("import { PaginationQuery } from '@go-wind/admin-core';\n")
 	sb.WriteString("import { $t } from '#/locales';\n\n")
-	sb.WriteString("import " + modelPascal + "Drawer from './" + fileName + "-drawer.vue';\n")
+	if hasDrawer {
+		sb.WriteString("import " + modelPascal + "Drawer from './" + fileName + "-drawer.vue';\n")
+	}
 
 	if hasDelete {
 		sb.WriteString("\nconst { mutateAsync: delete" + modelPascal + " } = useDelete" + modelPascal + "();\n")
@@ -297,36 +370,8 @@ const gridOptions: VxeGridProps<` + modelPascal + `> = {
   ],
 };
 
-const [Grid, gridApi] = useVbenVxeGrid({ gridOptions, formOptions });
-
-const [Drawer, drawerApi] = useVbenDrawer({
-  connectedComponent: ` + modelPascal + `Drawer,
-
-  onOpenChange(isOpen: boolean) {
-    if (!isOpen) {
-      gridApi.reload();
-    }
-  },
-});
-
-function openDrawer(create: boolean, row?: any) {
-  drawerApi.setData({
-    create,
-    row,
-  });
-  drawerApi.open();
-}
-
-/* 创建 */
-function handleCreate() {
-  openDrawer(true);
-}
-
-/* 编辑 */
-function handleEdit(row: any) {
-  openDrawer(false, row);
-}
-`)
+const [Grid` + gridApiDestructure + `] = useVbenVxeGrid({ gridOptions, formOptions });
+` + drawerWiring)
 
 	if hasDelete {
 		sb.WriteString(`
@@ -351,10 +396,20 @@ async function handleDelete(row: any) {
 
 	// 操作列描述符(设计语言 §4 定式):行内 link 弱化钮「图标+文本」,
 	// >3 个自动收「更多」;删除带 Popconfirm 确认,由 TableActions 统一执行。
-	// 只读服务没有删除动作,描述符只剩编辑。
+	// 编辑/删除条目按服务能力条件生成,两者皆无时整个描述符函数省略。
+	var editActionItem string
+	if hasDrawer {
+		editActionItem = `
+    {
+      key: 'edit',
+      label: $t('common.edit'),
+      icon: h(LucideFilePenLine),
+      onClick: handleEdit,
+    },`
+	}
 	var deleteActionItem string
 	if hasDelete {
-		deleteActionItem = `,
+		deleteActionItem = `
     {
       key: 'delete',
       label: $t('common.delete'),
@@ -366,21 +421,20 @@ async function handleDelete(row: any) {
         }),
       },
       onClick: handleDelete,
-    }`
+    },`
 	}
 
-	sb.WriteString(`
+	rowActionsBlock := ""
+	if hasActionColumn {
+		rowActionsBlock = `
 /* 操作列描述符:编辑行内、删除 Popconfirm 确认(≤3 个全行内,定式由 TableActions 统一执行) */
 function buildRowActions(): TableAction[] {
-  return [
-    {
-      key: 'edit',
-      label: $t('common.edit'),
-      icon: h(LucideFilePenLine),
-      onClick: handleEdit,
-    }` + deleteActionItem + `,
+  return [` + editActionItem + deleteActionItem + `
   ];
-}
+}`
+	}
+
+	sb.WriteString(rowActionsBlock + `
 
 /* 导出取数:导出按钮按页拉全量当前查询结果 */
 const exportFetcher = (page: number, pageSize: number) =>
@@ -389,9 +443,12 @@ const exportFetcher = (page: number, pageSize: number) =>
 
 	sb.WriteString("</script>\n\n<template>\n  <Page auto-content-height>\n")
 	sb.WriteString("    <Grid :table-title=\"$t('" + menuTitleKey + "')\">\n")
+	toolbarAdd := ""
+	if hasDrawer {
+		toolbarAdd = "\n        <TableAddButton @click=\"handleCreate\" />"
+	}
 	sb.WriteString(`      <template #toolbar-tools>
-        <TableExportButton :fetcher="exportFetcher" :columns="gridOptions.columns" filename="` + modelCamel + `s" />
-        <TableAddButton @click="handleCreate" />
+        <TableExportButton :fetcher="exportFetcher" :columns="gridOptions.columns" filename="` + modelCamel + `s" />` + toolbarAdd + `
       </template>
 `)
 	if len(boolSlotTemplates) > 0 {
@@ -400,12 +457,18 @@ const exportFetcher = (page: number, pageSize: number) =>
 	if statusSlotTemplate != "" {
 		sb.WriteString(statusSlotTemplate + "\n")
 	}
-	sb.WriteString(`      <template #action="{ row }">
+	if hasActionColumn {
+		sb.WriteString(`      <template #action="{ row }">
         <TableActions :row="row" :actions="buildRowActions()" />
       </template>
-    </Grid>
-    <Drawer />
-  </Page>
+`)
+	}
+	drawerTag := ""
+	if hasDrawer {
+		drawerTag = "    <Drawer />\n"
+	}
+	sb.WriteString(`    </Grid>
+` + drawerTag + `  </Page>
 </template>
 `)
 

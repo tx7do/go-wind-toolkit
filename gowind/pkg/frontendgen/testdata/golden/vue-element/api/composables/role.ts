@@ -8,6 +8,7 @@ import {
 } from "@tanstack/vue-query";
 import type {
   permissionservicev1_ListRoleResponse,
+  permissionservicev1_GetRoleRequest,
   permissionservicev1_Role,
   permissionservicev1_DeleteRoleRequest,
 } from "@/api/generated/admin/service/v1";

@@ -1,6 +1,4 @@
 import {
-  useMutation,
-  type UseMutationOptions,
   useQuery,
   type UseQueryOptions,
 } from '@tanstack/react-query';
@@ -9,7 +7,7 @@ import {
   type auditservicev1_ListApiAuditLogResponse,
   type auditservicev1_ApiAuditLog,
 } from '@/api/generated/admin/service/v1';
-import { makeUpdateMask, type PaginationQuery, queryClient } from '@go-wind/admin-react';
+import { type PaginationQuery, queryClient } from '@go-wind/admin-react';
 import { apiClient } from '@/api/client';
 
 // ==============================

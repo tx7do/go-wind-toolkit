@@ -34,13 +34,24 @@ func reactHooksCode(service *ParsedService, serviceName string) string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString(`import {
+
+	// tanstack 导入按变更能力裁剪(严格 noUnusedLocals 宿主会报 TS6133)
+	mutationDeps := hasCreate || hasUpdate || hasDelete
+	if mutationDeps {
+		sb.WriteString(`import {
   useMutation,
   type UseMutationOptions,
   useQuery,
   type UseQueryOptions,
 } from '@tanstack/react-query';
 `)
+	} else {
+		sb.WriteString(`import {
+  useQuery,
+  type UseQueryOptions,
+} from '@tanstack/react-query';
+`)
+	}
 
 	if len(typeImports) > 0 {
 		sb.WriteString("import {\n")
@@ -50,8 +61,14 @@ func reactHooksCode(service *ParsedService, serviceName string) string {
 		sb.WriteString("} from '@/api/generated/" + serviceName + "/service/v1';\n")
 	}
 
-	sb.WriteString(`import { makeUpdateMask, type PaginationQuery, queryClient } from '@go-wind/admin-react';
-import { apiClient } from '@/api/client';
+	if hasUpdate {
+		sb.WriteString(`import { makeUpdateMask, type PaginationQuery, queryClient } from '@go-wind/admin-react';
+`)
+	} else {
+		sb.WriteString(`import { type PaginationQuery, queryClient } from '@go-wind/admin-react';
+`)
+	}
+	sb.WriteString(`import { apiClient } from '@/api/client';
 
 `)
 

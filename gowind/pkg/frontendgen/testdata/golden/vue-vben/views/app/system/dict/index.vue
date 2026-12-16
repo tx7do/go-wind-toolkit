@@ -1,22 +1,23 @@
 <script lang="ts" setup>
 import type { VxeGridProps } from '#/adapter/vxe-table';
 
-import { h } from 'vue';
-
 import { Page, useVbenDrawer, type VbenFormProps } from '@vben/common-ui';
-import { LucideFilePenLine, LucideTrash2 } from '@vben/icons';
+
+import { h } from 'vue';
 
 import { notification } from 'ant-design-vue';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { LucideFilePenLine, LucideTrash2, } from '@vben/icons';
+
 import TableActions from '#/components/TableActions.vue';
 import type { TableAction } from '#/components/TableActions.vue';
 import TableAddButton from '#/components/TableAddButton.vue';
 import TableExportButton from '#/components/TableExportButton.vue';
-import { type dictservicev1_DictType as DictType } from '#/api/composables/dict-type';
+
+import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import type { dictservicev1_DictType as DictType } from '#/api/generated/admin/service/v1';
 import {
   fetchListDictTypes,
-  PaginationQuery,
   useDeleteDictType,
   statusList,
   statusToColor,
@@ -24,6 +25,7 @@ import {
   enableBoolToColor,
   enableBoolToName,
 } from '#/api/composables/dict-type';
+import { PaginationQuery } from '@go-wind/admin-core';
 import { $t } from '#/locales';
 
 import DictTypeDrawer from './dict-type-drawer.vue';

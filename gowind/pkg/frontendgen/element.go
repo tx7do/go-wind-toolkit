@@ -51,7 +51,11 @@ func generateElement(opts Options) []GeneratedFile {
 			})
 		}
 
-		if hasType(TypeDrawer) {
+		// 只读服务(无 Create/Update)不生成编辑抽屉:没有可提交的表单,
+		// 且宿主 useDrawerForm 契约必填 createFn/updateFn,硬生成必然类型不匹配。
+		crudPaths := GetCrudPaths(service)
+		hasDrawer := crudPaths.Create != nil || crudPaths.Update != nil
+		if hasType(TypeDrawer) && hasDrawer {
 			files = append(files, GeneratedFile{
 				Path:        "pages/app/" + modulePath + "/" + fileName + "-drawer.vue",
 				Content:     elementDrawerCode(service),

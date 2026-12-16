@@ -1,6 +1,6 @@
 <template>
   <div class="app-container h-full flex flex-1 flex-col">
-    <ProPage ref="pageRef" :config="pageConfig" @add="handleAdd" @edit="handleEdit">
+    <ProPage ref="pageRef" :config="pageConfig">
       <!-- 是否成功 -->
       <template #isSuccess="scope: any">
         <ElTag size="small" :type="enableBoolToType(scope.row.isSuccess)" effect="plain">
@@ -8,10 +8,6 @@
         </ElTag>
       </template>
     </ProPage>
-
-    <!-- 新增/编辑抽屉 -->
-    
-    <ApiAuditLogDrawer ref="drawerRef" @success="handleSuccess" />
   </div>
 </template>
 
@@ -21,7 +17,6 @@ import { ElTag } from "element-plus";
 
 import ProPage from "@/components/Pro/ProPage/index.vue";
 import type { ProPageConfig } from "@/components/Pro/ProPage/types";
-import ApiAuditLogDrawer from "./api-audit-log-drawer.vue";
 
 import {
   enableBoolToName,
@@ -32,7 +27,6 @@ import { PaginationQuery } from "@go-wind/admin-core";
 import { $t } from "@go-wind/admin-element";
 
 const pageRef = ref();
-const drawerRef = ref();
 
 const pageConfig = computed<ProPageConfig>(() => ({
   skeleton: true,
@@ -90,7 +84,7 @@ const pageConfig = computed<ProPageConfig>(() => ({
       return { items: result.items || [], total: result.total || 0 };
     },
     toolbar: [],
-    toolbarRight: ["add"],
+
     defaultToolbar: ["refresh", "filter"],
     tableAttrs: { border: true, stripe: false },
     columns: [
@@ -134,32 +128,9 @@ const pageConfig = computed<ProPageConfig>(() => ({
         label: $t("pages.apiAuditLog.requestPath"),
         minWidth: 120,
       },
-      {
-        prop: "action",
-        label: $t("common.table.action"),
-        fixed: "right",
-        width: 150,
-        cellType: "tool",
-        buttons: [
-          { name: "edit", label: $t("common.button.edit"), icon: "lucide:pen-line" },
-          { name: "delete", label: $t("common.button.delete"), icon: "lucide:trash-2", attrs: { type: "danger" } },
-        ],
-      },
     ],
   },
 }));
-
-function handleAdd() {
-  drawerRef.value?.open();
-}
-
-function handleEdit(row: any) {
-  drawerRef.value?.open(row);
-}
-
-function handleSuccess() {
-  pageRef.value?.refresh();
-}
 </script>
 
 <style lang="scss" scoped>

@@ -8,6 +8,7 @@ import {
 } from "@tanstack/vue-query";
 import type {
   dictservicev1_ListDictTypeResponse,
+  dictservicev1_GetDictTypeRequest,
   dictservicev1_DictType,
   dictservicev1_DeleteDictTypeRequest,
 } from "@/api/generated/admin/service/v1";

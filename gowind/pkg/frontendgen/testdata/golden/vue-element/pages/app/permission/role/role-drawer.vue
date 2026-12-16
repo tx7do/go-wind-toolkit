@@ -1,7 +1,7 @@
 <template>
   <ProModal
     v-model:visible="drawer.visible.value"
-    :close-guard="drawer.guard"
+    :close-guard="drawer.closeGuard"
     :title="drawer.title.value"
     :config="{
       component: 'drawer',

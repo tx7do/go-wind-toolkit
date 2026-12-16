@@ -25,19 +25,33 @@ func elementComposableCode(service *ParsedService, serviceName string) string {
 		sb.WriteString(helperImports)
 	}
 
-	sb.WriteString(`import {
+	// tanstack 导入按变更能力裁剪(vben 宿主 noUnusedLocals,未用导入直接
+	// TS6133;ele 同口径保持一致)
+	mutationDeps := hasCreate || hasUpdate || hasDelete
+	if mutationDeps {
+		sb.WriteString(`import {
   useMutation,
   type UseMutationOptions,
   useQuery,
   type UseQueryOptions,
 } from "@tanstack/vue-query";
 `)
+	} else {
+		sb.WriteString(`import {
+  useQuery,
+  type UseQueryOptions,
+} from "@tanstack/vue-query";
+`)
+	}
 
 	var typeImports []string
 	if hasList {
 		typeImports = append(typeImports, prefix+"_List"+modelPascal+"Response")
 	}
 	if hasGet {
+		// useGet 的 req 参数类型,漏 import 会产生 TS2304(被 golden 逐字节
+		// 比对漏掉,由 scratch 宿主 vue-tsc 验证抓出)
+		typeImports = append(typeImports, prefix+"_Get"+modelPascal+"Request")
 		typeImports = append(typeImports, prefix+"_"+modelPascal)
 	}
 	if hasDelete {
@@ -51,8 +65,14 @@ func elementComposableCode(service *ParsedService, serviceName string) string {
 		sb.WriteString("} from \"@/api/generated/" + serviceName + "/service/v1\";\n")
 	}
 
-	sb.WriteString(`import { makeUpdateMask, type PaginationQuery } from "@go-wind/admin-core";
-import { apiClient } from "@/api/client";
+	if hasUpdate {
+		sb.WriteString(`import { makeUpdateMask, type PaginationQuery } from "@go-wind/admin-core";
+`)
+	} else {
+		sb.WriteString(`import { type PaginationQuery } from "@go-wind/admin-core";
+`)
+	}
+	sb.WriteString(`import { apiClient } from "@/api/client";
 import { queryClient } from "@/plugins/vue-query";
 
 `)
