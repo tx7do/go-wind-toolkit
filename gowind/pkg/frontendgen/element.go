@@ -4,7 +4,7 @@ package frontendgen
 //
 // 目标项目结构（src 下）：
 //   api/composables/*.ts        Vue Query hooks（经 @/api/client 的 apiClient 调 Service Client）
-//   pages/app/{module}/...      ProPage 列表页 + ElDrawer 编辑抽屉
+//   pages/app/{module}/...      ProPage 列表页 + ProModal(useDrawerForm)编辑抽屉
 //   router/routes/modules/app/*.ts
 //   locales/{lang}/pages/*.json
 func generateElement(opts Options) []GeneratedFile {
