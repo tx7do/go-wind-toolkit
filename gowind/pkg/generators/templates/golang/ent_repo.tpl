@@ -127,9 +127,9 @@ func (r *{{.ClassName}}) Get(ctx context.Context, req *{{.ApiPackage}}.Get{{pasc
     var whereCond []func(s *sql.Selector)
     switch req.QueryBy.(type) {
     case *{{.ApiPackage}}.Get{{pascal .Model}}Request_Id:
-        whereCond = append(whereCond, {{lower .Model}}.IDEQ(int64(req.GetId())))
+        whereCond = append(whereCond, {{lower .Model}}.IDEQ(req.GetId()))
     default:
-        whereCond = append(whereCond, {{lower .Model}}.IDEQ(int64(req.GetId())))
+        whereCond = append(whereCond, {{lower .Model}}.IDEQ(req.GetId()))
     }
 
     builder := r.entClient.Client().{{pascal .Model}}.Query()

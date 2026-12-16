@@ -11,7 +11,7 @@ import {
   type identityservicev1_ListOrgUnitResponse,
   type identityservicev1_OrgUnit,
 } from '@/api/generated/admin/service/v1';
-import { makeUpdateMask, type PaginationQuery, queryClient } from '@/core';
+import { makeUpdateMask, type PaginationQuery, queryClient } from '@go-wind/admin-react';
 import { apiClient } from '@/api/client';
 
 // ==============================
@@ -57,6 +57,24 @@ export function useCreateOrgUnit(
   });
 }
 
+// 嵌套对象按 'a.b' 点路径进更新掩码:后端 fieldmask 只认点路径,裸键
+// (如裸 'meta')会让嵌套字段的子字段静默不更新。
+function flattenMaskKeys(values: Record<string, any>): string[] {
+  const keys: string[] = [];
+  const walk = (prefix: string, obj: Record<string, any>) => {
+    for (const [key, value] of Object.entries(obj ?? {})) {
+      const path = prefix ? prefix + '.' + key : key;
+      if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        walk(path, value as Record<string, any>);
+      } else {
+        keys.push(path);
+      }
+    }
+  };
+  walk('', values);
+  return keys;
+}
+
 export function useUpdateOrgUnit(
   options?: UseMutationOptions<{}, Error, { id: number; values: Record<string, any> }>,
 ) {
@@ -65,7 +83,7 @@ export function useUpdateOrgUnit(
       apiClient.orgUnitService.Update({
         id,
         data: { ...values } as any,
-        updateMask: makeUpdateMask(Object.keys(values ?? {})),
+        updateMask: makeUpdateMask(flattenMaskKeys(values ?? {})),
       }),
     ...options,
   });

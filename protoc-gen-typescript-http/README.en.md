@@ -11,7 +11,7 @@ Generates TypeScript types and service clients from Protobuf definitions annotat
 - Generated code outputs **pure interfaces only** — HTTP / SSE / WebSocket transport implementations are fully injected by the caller
 - Support for `google.api.default_host` to auto-generate a `DEFAULT_HOST` constant
 - Follows Protobuf canonical JSON encoding
-- int64/uint64 (and their wrappers Int64Value/UInt64Value) map to `number`: canonical JSON encodes 64-bit integers as decimal strings, but this generator maps them to `number` for front-end ergonomics (values beyond 2^53 lose precision — use a `string` proto field when lossless fidelity is required)
+- int64/uint64/fixed64/sfixed64/sint64 (and their wrappers Int64Value/UInt64Value) map to `string`: canonical JSON encodes 64-bit integers as decimal strings — the generator keeps them as `string` for lossless passthrough (JS numbers are only safe up to 2^53; IDs sent as numbers silently corrupt; aligned with go-wind-admin)
 
 ## Installation
 

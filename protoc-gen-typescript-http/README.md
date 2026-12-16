@@ -12,7 +12,7 @@
 - 生成代码只输出**纯接口**，HTTP / SSE / WebSocket 传输实现完全由调用方注入
 - 支持 `google.api.default_host` 自动生成 `DEFAULT_HOST` 常量
 - 遵循 Protobuf canonical JSON 编码规范
-- int64/uint64 及其 wrapper（Int64Value/UInt64Value）映射为 `number`：canonical JSON 将 64 位整数编码为十进制字符串，为前端易用性本生成器映射为 `number`（超过 2^53 的值会丢精度；需要无损传输时请在 proto 中改用 string 字段）
+- int64/uint64/fixed64/sfixed64/sint64 及其 wrapper（Int64Value/UInt64Value）映射为 `string`：canonical JSON 将 64 位整数编码为十进制字符串，生成器保持 string 无损透传（JS number 仅 53 位安全整数，ID 以 number 传输会静默失真；口径与 go-wind-admin 一致）
 
 ## 安装
 

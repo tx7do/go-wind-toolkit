@@ -62,7 +62,9 @@ func (r *{{.ClassName}}) List(ctx context.Context, req *pagination.PagingRequest
 	}
 
 	return &{{.ApiPackage}}.List{{pascal .Model}}Response{
-		Total: ret.Total,
+		// go-crud/gorm 的 PagingResult.Total 是 uint64,proto 契约已定版 int64(与
+		// entCrud/线上一致),此处显式收窄。
+		Total: int64(ret.Total),
 		Items: ret.Items,
 	}, nil
 }

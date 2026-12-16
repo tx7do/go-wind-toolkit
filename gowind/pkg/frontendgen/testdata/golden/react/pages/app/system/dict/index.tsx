@@ -1,15 +1,13 @@
 import { useRef, useState } from 'react';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
-import { Button, Popconfirm, Tag, App } from 'antd';
+import { ListTable, PaginationQuery, TABLE } from '@go-wind/admin-react';
+import TableActions from '@/components/common/TableActions';
+import { Button, Tag, App } from 'antd';
 import { EditOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { dictservicev1_DictType as DictType } from '@/api/generated/admin/service/v1';
-import { PaginationQuery } from '@/core';
-import { TABLE } from '@/config/constants';
 import { fetchListDictTypes, useDeleteDictType } from '@/api/hooks/dict-type';
-import { useProTableScrollY } from '@/hooks/useProTableScrollY';
 import ContentContainer from '@/layouts/components/PageContainer/ContentContainer';
 import { getStatusMap, getStatusOptions } from './constants';
 import DictTypeDrawer from './components/DictTypeDrawer';
@@ -22,9 +20,6 @@ const DictTypeManagement = () => {
   const actionRef = useRef<ActionType>(null);
   const queryClient = useQueryClient();
   const { message } = App.useApp();
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const tableScrollY = useProTableScrollY(containerRef);
 
   // Drawer 状态管理
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -107,38 +102,44 @@ const DictTypeManagement = () => {
     {
       title: t('action'),
       valueType: 'option',
-      width: 100,
+      width: 150,
       fixed: 'right',
-      render: (_, record) => [
-        <a
-          key="edit"
-          onClick={() => {
-            setDrawerMode('edit');
-            setSelectedDictType(record);
-            setDrawerOpen(true);
-          }}
-        >
-          <EditOutlined />
-        </a>,
-        <Popconfirm
-          key="delete"
-          title={t('deleteConfirmTitle')}
-          description={t('deleteConfirmDesc', { moduleName: t('moduleName') })}
-          onConfirm={() => record.id && deleteMutation.mutate({ id: record.id })}
-          okText={t('common:button.ok')}
-          cancelText={t('common:button.cancel')}
-        >
-          <a style={{ color: '#ff4d4f' }}><DeleteOutlined /></a>
-        </Popconfirm>,
-      ],
+      render: (_, record) => (
+        <TableActions
+          record={record}
+          actions={[
+            {
+              key: 'edit',
+              label: t('common:button.edit'),
+              icon: <EditOutlined />,
+              onClick: () => {
+                setDrawerMode('edit');
+                setSelectedDictType(record);
+                setDrawerOpen(true);
+              },
+            },
+            {
+              key: 'delete',
+              label: t('common:button.delete'),
+              icon: <DeleteOutlined />,
+              danger: true,
+              confirm: {
+                title: t('deleteConfirmTitle'),
+                description: t('deleteConfirmDesc', { moduleName: t('moduleName') }),
+              },
+              onClick: () => record.id && deleteMutation.mutate({ id: record.id }),
+            },
+          ]}
+        />
+      ),
     },
   ];
 
   return (
     <>
       <ContentContainer heightMode="fixed" padding="16px" bottomMargin={0}>
-        <div ref={containerRef} className="page-container-content">
-          <ProTable<DictType>
+        <div className="page-container-content flex flex-col">
+          <ListTable<DictType>
             actionRef={actionRef}
             columns={columns}
             request={async (params, _sorter, _filter) => {
@@ -159,7 +160,7 @@ const DictTypeManagement = () => {
 
                 return {
                   data: response.items || [],
-                  total: response.total || 0,
+                  total: Number(response.total ?? 0),
                   success: true,
                 };
               } catch (error: any) {
@@ -200,7 +201,7 @@ const DictTypeManagement = () => {
             size="middle"
             bordered
             cardBordered={false}
-            scroll={{ y: tableScrollY, x: 1000 }}
+            scroll={{ x: 1000 }}
           />
         </div>
       </ContentContainer>

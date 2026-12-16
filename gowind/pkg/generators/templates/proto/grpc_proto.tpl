@@ -49,12 +49,12 @@ message {{pascal .Model}} {
 
 message List{{pascal .Model}}Response {
   repeated {{pascal .Model}} items = 1;
-  uint64 total = 2;
+  int64 total = 2;
 }
 
 message Get{{pascal .Model}}Request {
   oneof query_by {
-    uint32 id = 1 [
+    int64 id = 1 [
       (gnostic.openapi.v3.property) = {description: "ID", read_only: true},
       json_name = "id"
     ]; // ID
@@ -73,7 +73,7 @@ message Create{{pascal .Model}}Request {
 }
 
 message Update{{pascal .Model}}Request {
-  uint32 id = 1;
+  int64 id = 1;
 
   {{pascal .Model}} data = 2;
 
@@ -93,7 +93,7 @@ message Update{{pascal .Model}}Request {
 
 message Delete{{pascal .Model}}Request {
   oneof delete_by {
-    uint32 id = 1 [
+    int64 id = 1 [
       (gnostic.openapi.v3.property) = {description: "ID", read_only: true},
       json_name = "id"
     ]; // ID
@@ -108,5 +108,5 @@ message BatchCreate{{pascal .Model}}Response {
 }
 
 message Count{{pascal .Model}}Response {
-  uint64 count = 1;
+  int64 count = 1;
 }

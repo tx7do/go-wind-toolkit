@@ -135,34 +135,41 @@ func reactColumnsCode(service *ParsedService, modelPascal string) string {
 		}
 	}
 
-	// 操作列
+	// 操作列:统一走 TableActions 描述符组件(设计语言 §4 定式),禁止手写
+	// Button/Popconfirm——icon+text 弱化钮,>3 个自动收「更多」。
 	lines = append(lines, `    {
       title: t('action'),
       valueType: 'option',
-      width: 100,
+      width: 150,
       fixed: 'right',
-      render: (_, record) => [
-        <a
-          key="edit"
-          onClick={() => {
-            setDrawerMode('edit');
-            setSelected`+modelPascal+`(record);
-            setDrawerOpen(true);
-          }}
-        >
-          <EditOutlined />
-        </a>,
-        <Popconfirm
-          key="delete"
-          title={t('deleteConfirmTitle')}
-          description={t('deleteConfirmDesc', { moduleName: t('moduleName') })}
-          onConfirm={() => record.id && deleteMutation.mutate({ id: record.id })}
-          okText={t('common:button.ok')}
-          cancelText={t('common:button.cancel')}
-        >
-          <a style={{ color: '#ff4d4f' }}><DeleteOutlined /></a>
-        </Popconfirm>,
-      ],
+      render: (_, record) => (
+        <TableActions
+          record={record}
+          actions={[
+            {
+              key: 'edit',
+              label: t('common:button.edit'),
+              icon: <EditOutlined />,
+              onClick: () => {
+                setDrawerMode('edit');
+                setSelected`+modelPascal+`(record);
+                setDrawerOpen(true);
+              },
+            },
+            {
+              key: 'delete',
+              label: t('common:button.delete'),
+              icon: <DeleteOutlined />,
+              danger: true,
+              confirm: {
+                title: t('deleteConfirmTitle'),
+                description: t('deleteConfirmDesc', { moduleName: t('moduleName') }),
+              },
+              onClick: () => record.id && deleteMutation.mutate({ id: record.id }),
+            },
+          ]}
+        />
+      ),
     },`)
 
 	return strings.Join(lines, "\n")
@@ -172,7 +179,8 @@ func reactColumnsCode(service *ParsedService, modelPascal string) string {
 // 列表页 index.tsx
 // ==============================
 
-// reactPageCode 生成 ProTable 列表页（对应 TS 版 page-template.ts generatePageCode）
+// reactPageCode 生成 ListTable 列表页(ListTable 内置 scroll.y 撑满接管,
+// 页面不再手写 useProTableScrollY;容器必须 flex flex-col 满足 requireFlexParent)
 func reactPageCode(service *ParsedService, serviceName string) string {
 	modelPascal := toPascalCase(service.ModelName)
 	fileName := service.KebabName
@@ -190,8 +198,9 @@ func reactPageCode(service *ParsedService, serviceName string) string {
 	var sb strings.Builder
 	sb.WriteString(`import { useRef, useState } from 'react';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
-import { Button, Popconfirm, Tag, App } from 'antd';
+import { ListTable, PaginationQuery, TABLE } from '@go-wind/admin-react';
+import TableActions from '@/components/common/TableActions';
+import { Button, Tag, App } from 'antd';
 import { EditOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -199,9 +208,6 @@ import { useTranslation } from 'react-i18next';
 
 	_ = serviceName
 	sb.WriteString("import type { " + prefix + "_" + modelPascal + " as " + modelPascal + " } from '@/api/generated/" + serviceName + "/service/v1';\n")
-	sb.WriteString(`import { PaginationQuery } from '@/core';
-import { TABLE } from '@/config/constants';
-`)
 
 	sb.WriteString("import { fetchList" + modelPascal + "s, useDelete" + modelPascal + " } from '@/api/hooks/" + fileName + "';\n")
 
@@ -210,8 +216,7 @@ import { TABLE } from '@/config/constants';
 		statusImport = "import { getStatusMap, getStatusOptions } from './constants';\n"
 	}
 
-	sb.WriteString(`import { useProTableScrollY } from '@/hooks/useProTableScrollY';
-import ContentContainer from '@/layouts/components/PageContainer/ContentContainer';
+	sb.WriteString(`import ContentContainer from '@/layouts/components/PageContainer/ContentContainer';
 ` + statusImport + `import ` + modelPascal + `Drawer from './components/` + modelPascal + `Drawer';
 
 /**
@@ -222,9 +227,6 @@ const ` + modelPascal + `Management = () => {
   const actionRef = useRef<ActionType>(null);
   const queryClient = useQueryClient();
   const { message } = App.useApp();
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const tableScrollY = useProTableScrollY(containerRef);
 
   // Drawer 状态管理
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -251,8 +253,8 @@ const ` + modelPascal + `Management = () => {
   return (
     <>
       <ContentContainer heightMode="fixed" padding="16px" bottomMargin={0}>
-        <div ref={containerRef} className="page-container-content">
-          <ProTable<` + modelPascal + `>
+        <div className="page-container-content flex flex-col">
+          <ListTable<` + modelPascal + `>
             actionRef={actionRef}
             columns={columns}
             request={async (params, _sorter, _filter) => {
@@ -273,7 +275,7 @@ const ` + modelPascal + `Management = () => {
 
                 return {
                   data: response.items || [],
-                  total: response.total || 0,
+                  total: Number(response.total ?? 0),
                   success: true,
                 };
               } catch (error: any) {
@@ -314,7 +316,7 @@ const ` + modelPascal + `Management = () => {
             size="middle"
             bordered
             cardBordered={false}
-            scroll={{ y: tableScrollY, x: 1000 }}
+            scroll={{ x: 1000 }}
           />
         </div>
       </ContentContainer>

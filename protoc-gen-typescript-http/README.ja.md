@@ -11,7 +11,7 @@
 - 生成コードは**純粋なインターフェースのみ**を出力 — HTTP / SSE / WebSocket トランスポートの実装は呼び出し側が完全に注入
 - `google.api.default_host` による `DEFAULT_HOST` 定数の自動生成をサポート
 - Protobuf canonical JSON エンコーディングに準拠
-- int64/uint64（およびその wrapper 型 Int64Value/UInt64Value）は `number` にマッピングされます：canonical JSON は 64 ビット整数を 10 進文字列としてエンコードしますが、フロントエンドの利便性のため `number` にマッピングします（2^53 を超える値は精度が失われるため、無損失が必要な場合は proto 側で string フィールドを使用してください）
+- int64/uint64/fixed64/sfixed64/sint64（およびその wrapper 型 Int64Value/UInt64Value）は `string` にマッピングされます：canonical JSON は 64 ビット整数を 10 進文字列としてエンコードするため、生成器も `string` のまま無損失で透過します（JS の number は 2^53 までしか安全に表現できず、ID を number で送ると静かに壊れます。go-wind-admin と同じ口径）
 
 ## インストール
 

@@ -242,6 +242,7 @@ func BuildWiringBlocks(
 		case "rest":
 			transport.WriteString("\n\trestMiddlewares := server.NewRestMiddleware(ctx)\n")
 			transport.WriteString("\n\thttpServer, err := server.NewRestServer(ctx, restMiddlewares,\n")
+			transport.WriteString("\n\t\tnil, // accessTokenChecker:接入鉴权后注入校验器实现,大请求体(>1MiB)才会放行\n")
 			for _, model := range serviceModels {
 				line, _ := BuildServerArgLine(model)
 				transport.WriteString(line + "\n")

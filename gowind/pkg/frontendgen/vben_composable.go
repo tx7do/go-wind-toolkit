@@ -48,7 +48,7 @@ func vbenComposableCode(service *ParsedService, serviceName string) string {
 
 	sb.WriteString("import { apiClient } from '#/api/client';\n")
 	sb.WriteString("import { queryClient } from '#/plugins/vue-query';\n")
-	sb.WriteString("import { makeUpdateMask, type PaginationQuery } from '#/transport/rest';\n\n")
+	sb.WriteString("import { makeUpdateMask, type PaginationQuery } from '@go-wind/admin-core';\n\n")
 
 	sb.WriteString("// ==============================\n")
 	sb.WriteString("// " + service.ModelName + " 管理\n")
@@ -108,7 +108,25 @@ export async function fetchList` + modelPascal + `s(params: PaginationQuery) {
 	}
 
 	if hasUpdate {
-		sb.WriteString(`export function useUpdate` + modelPascal + `(
+		sb.WriteString(`// 嵌套对象按 'a.b' 点路径进更新掩码:后端 fieldmask 只认点路径,裸键
+// (如裸 'meta')会让嵌套字段的子字段静默不更新。
+function flattenMaskKeys(values: Record<string, any>): string[] {
+  const keys: string[] = [];
+  const walk = (prefix: string, obj: Record<string, any>) => {
+    for (const [key, value] of Object.entries(obj ?? {})) {
+      const path = prefix ? prefix + '.' + key : key;
+      if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        walk(path, value as Record<string, any>);
+      } else {
+        keys.push(path);
+      }
+    }
+  };
+  walk('', values);
+  return keys;
+}
+
+export function useUpdate` + modelPascal + `(
   options?: UseMutationOptions<
     object,
     Error,
@@ -120,7 +138,7 @@ export async function fetchList` + modelPascal + `s(params: PaginationQuery) {
       ` + client + `.Update({
         id,
         data: { ...values } as any,
-        updateMask: makeUpdateMask(Object.keys(values ?? {})),
+        updateMask: makeUpdateMask(flattenMaskKeys(values ?? {})),
       }),
     ...options,
   });

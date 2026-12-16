@@ -508,38 +508,82 @@ func resolveProperty(prop *Property) resolvedProp {
 // 而聚合 OpenAPI 的 tag 只有服务名，因此按 go-wind-admin 的服务划分静态映射。
 // 映射来源：api/generated/admin/service/v1 中各 Service Client 实际引用的类型。
 var serviceTypePrefixes = map[string]string{
-	"ApiService":                    "permissionservicev1",
-	"MenuService":                   "permissionservicev1",
-	"PermissionService":             "permissionservicev1",
-	"PermissionGroupService":        "permissionservicev1",
-	"RoleService":                   "permissionservicev1",
-	"PolicyEvaluationLogService":    "permissionservicev1",
-	"ApiAuditLogService":            "auditservicev1",
-	"DataAccessAuditLogService":     "auditservicev1",
-	"LoginAuditLogService":          "auditservicev1",
-	"OperationAuditLogService":      "auditservicev1",
-	"PermissionAuditLogService":     "auditservicev1",
-	"AuthenticationService":         "authenticationservicev1",
-	"LoginPolicyService":            "authenticationservicev1",
-	"MfaService":                    "authenticationservicev1",
-	"DictEntryService":              "dictservicev1",
-	"DictTypeService":               "dictservicev1",
-	"LanguageService":               "dictservicev1",
-	"OrgUnitService":                "identityservicev1",
-	"PlanService":                   "identityservicev1",
-	"PlanModuleService":             "identityservicev1",
-	"PlanQuotaService":              "identityservicev1",
-	"PositionService":               "identityservicev1",
-	"TenantService":                 "identityservicev1",
-	"UserService":                   "identityservicev1",
-	"UserProfileService":            "identityservicev1",
-	"InternalMessageService":        "messageservicev1",
-	"InternalMessageCategoryService": "messageservicev1",
-	"InternalMessageRecipientService": "messageservicev1",
-	"FileService":                   "storageservicev1",
-	"FileTransferService":           "storageservicev1",
-	"TaskService":                   "taskservicev1",
-	"RedisCacheMonitorService":      "cacheservicev1",
+	// ── permission 域
+	"ApiService":                 "permissionservicev1",
+	"MenuService":                "permissionservicev1",
+	"PermissionService":          "permissionservicev1",
+	"PermissionGroupService":     "permissionservicev1",
+	"RoleService":                "permissionservicev1",
+	"PolicyEvaluationLogService": "permissionservicev1",
+	// ── audit 域
+	"ApiAuditLogService":        "auditservicev1",
+	"DataAccessAuditLogService": "auditservicev1",
+	"LoginAuditLogService":      "auditservicev1",
+	"OperationAuditLogService":  "auditservicev1",
+	"PermissionAuditLogService": "auditservicev1",
+	// ── authentication 域
+	"AuthenticationService": "authenticationservicev1",
+	"LoginPolicyService":    "authenticationservicev1",
+	"MfaService":            "authenticationservicev1",
+	// ── dict 域
+	"DictEntryService": "dictservicev1",
+	"DictTypeService":  "dictservicev1",
+	"LanguageService":  "dictservicev1",
+	// ── identity 域
+	"OrgUnitService":       "identityservicev1",
+	"PlanService":          "identityservicev1",
+	"PlanModuleService":    "identityservicev1",
+	"PlanQuotaService":     "identityservicev1",
+	"PositionService":      "identityservicev1",
+	"TenantService":        "identityservicev1",
+	"UserService":          "identityservicev1",
+	"UserProfileService":   "identityservicev1",
+	"MyTenantUsageService": "identityservicev1",
+	// ── internal message 域(包名已从 messageservicev1 改为 internal_messageservicev1)
+	"InternalMessageService":          "internal_messageservicev1",
+	"InternalMessageCategoryService":  "internal_messageservicev1",
+	"InternalMessageRecipientService": "internal_messageservicev1",
+	// ── storage 域
+	"FileService":         "storageservicev1",
+	"FileTransferService": "storageservicev1",
+	// ── task 域
+	"TaskService":        "taskservicev1",
+	"TaskMonitorService": "taskservicev1",
+	// ── access key
+	"AccessKeyService": "access_keyservicev1",
+	// ── ai 域
+	"AiAgentService":        "aiservicev1",
+	"AiChatService":         "aiservicev1",
+	"AiContentService":      "aiservicev1",
+	"AiConversationService": "aiservicev1",
+	"AiKnowledgeBaseService": "aiservicev1",
+	"AiMessageService":      "aiservicev1",
+	"AiProviderService":     "aiservicev1",
+	"AiQueryService":        "aiservicev1",
+	"AiUsageLogService":     "aiservicev1",
+	// ── bi 域
+	"BiDashboardService": "biservicev1",
+	// ── monitor 域(包名已按监控对象细分,不再是笼统的 cacheservicev1)
+	"RedisCacheMonitorService": "redis_cacheservicev1",
+	"ServerMonitorService":     "server_monitorservicev1",
+	"MonitorAlertService":      "monitor_alertservicev1",
+	"OnlineSessionService":     "online_sessionservicev1",
+	// ── notification 域(订阅并入规则后:订阅实体已删,规则/偏好并入主包)
+	"NotificationService":           "notificationservicev1",
+	"NotificationRuleService":       "notificationservicev1",
+	"NotificationTemplateService":   "notificationservicev1",
+	"NotificationPreferenceService": "notificationservicev1",
+	"NotificationChannelService":    "notification_channelservicev1",
+	// ── print 域
+	"PrintTemplateService": "printservicev1",
+	// ── script 域
+	"ScriptService":    "scriptservicev1",
+	"ScriptLogService": "scriptservicev1",
+	// ── workflow 域(示例业务 leave-demo 的 proto 包是 demo)
+	"WorkflowService":     "workflowservicev1",
+	"LeaveRequestService": "demoservicev1",
+	// ── config 域
+	"ConfigService": "configservicev1",
 }
 
 // extractTypePrefix 提取服务类型前缀，如 RoleService -> permissionservicev1

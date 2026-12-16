@@ -3,6 +3,7 @@ package frontendgen
 import (
 	"bytes"
 	"encoding/json"
+	"flag"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,7 +12,10 @@ import (
 	"testing"
 )
 
-// 与 gowind-uiapp TS 生成器（golden-dump.mts）使用完全相同的固定选项生成黄金样本。
+// updateGoldens 重写黄金样本:go test ./pkg/frontendgen -run TestGolden -update
+var updateGoldens = flag.Bool("update", false, "用当前生成产物重写黄金样本")
+
+// 生成黄金样本的固定选项(改动生成行为后用 -update 再生成并 diff 复核)。
 var goldenModulePathMap = map[string]string{
 	"role":         "permission/role",
 	"dict-type":    "system/dict",
@@ -68,6 +72,15 @@ func TestGolden(t *testing.T) {
 			for _, file := range files {
 				generated[file.Path] = true
 				goldenPath := filepath.Join("testdata", "golden", string(fw), filepath.FromSlash(file.Path))
+				if *updateGoldens {
+					if err := os.MkdirAll(filepath.Dir(goldenPath), 0o755); err != nil {
+						t.Fatalf("创建黄金样本目录失败: %v", err)
+					}
+					if err := os.WriteFile(goldenPath, []byte(file.Content), 0o644); err != nil {
+						t.Fatalf("写入黄金样本 %s 失败: %v", file.Path, err)
+					}
+					continue
+				}
 				golden, err := os.ReadFile(goldenPath)
 				if err != nil {
 					t.Errorf("缺少黄金样本 %s: %v", file.Path, err)
