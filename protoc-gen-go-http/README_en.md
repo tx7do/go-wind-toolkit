@@ -15,6 +15,7 @@ The generated code is built on the standard library `net/http` and uses the [`go
 - Supports request body binding (`body: "*"` or a specific field)
 - Supports automatic query parameter binding
 - Supports the `google.api.HttpBody` type
+- Supports `google.api.HttpBody` streaming methods (server-streaming writes the downlink in chunks, client-streaming passes the request body through as-is; other stream element types are still skipped)
 - Supports `response_body` response field mapping
 - Provides default routes for methods without HTTP annotations (configurable)
 - Generated code is framework-agnostic, built on the standard library `net/http`

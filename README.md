@@ -1,10 +1,24 @@
-# GoWind Toolkit
+<div align="center">
 
-[English](./README.en-US.md) | **中文**
+<img src="docs/brand/vortex-tile.svg" width="120" alt="GoWind Toolkit｜风行" />
 
+# GoWind Toolkit｜风行
 
+**面向 Go-Kratos 微服务生态的一站式全能工具集：脚手架 · 自动化代码生成 · 开发辅助 · 运维工具 · CLI 与可视化桌面客户端**
+
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go)](https://go.dev/)
+[![Kratos](https://img.shields.io/badge/Kratos-2.x-00ADD8?logo=go&logoColor=white)](https://go-kratos.dev/)
+[![Vue](https://img.shields.io/badge/Vue-3.x-4FC08D?logo=vuedotjs)](https://vuejs.org/)
+[![Wails](https://img.shields.io/badge/Wails-v2-DF6C75)](https://wails.io/)
 [![Last Commit](https://img.shields.io/github/last-commit/tx7do/go-wind-toolkit?style=flat-square)](https://github.com/tx7do/go-wind-toolkit/commits/main)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square)](https://makeapullrequest.com)
+
+[English](./README.en-US.md) | **中文** | [日本語](./README.ja-JP.md)
+
+</div>
+
+---
 
 一个为 Go-Kratos 微服务生态打造的**一站式全能工具集**，包含脚手架、自动化代码生成、开发辅助、运维工具、命令行与可视化桌面客户端。
 
@@ -27,6 +41,8 @@ go-wind-toolkit/
 │   ├── main.go
 │   ├── frontend/     # Vue.js 前端
 │   └── internal/     # UI 专用代码
+├── protoc-gen-*/      # 独立发布的 protoc 插件（go-http / typescript-http / dart-http / fieldmap / go-redact / wind-errors / common）
+├── docs/              # 命令深文档（docs/gow-*.md）与品牌资源
 └── README.md
 ```
 
@@ -43,11 +59,37 @@ go-wind-toolkit/
 | 前端 CRUD 页面生成 (`gow frontend`) | ✅ | ✅ |
 | 微服务模块提取 (`gow extract`) | ✅ | — |
 | 配置导出到 Consul / Etcd / Nacos (`gow config`) | ✅ | ✅ |
+| 热重载运行 (`gow run --watch`) | ✅ | — |
+| ent schema 逆向导出 DDL (`gow migrate`) | ✅ | — |
+| OpenAPI 文档生成 (`gow openapi`) | ✅ | — |
+| TS / Dart 客户端 SDK 生成 (`gow client`) | ✅ | — |
 | 可视化表配置与服务分配 | — | ✅ |
 | AI 辅助 DDL 生成与微服务划分 | — | ✅ |
 | AI 代码审查 | — | ✅ |
 | 服务启停管理 | — | ✅ |
 | 开发工具 (buf/wire/ent) | — | ✅ |
+
+## 命令文档
+
+每个命令的深度文档（用法、行为细节、完整参数）：
+
+| 命令 | 说明 |
+|:---|:---|
+| [`gow new`](./docs/gow-new.md) | 新项目脚手架（内置/外部模板，模块名改写） |
+| [`gow add service`](./docs/gow-add-service.md) | 添加微服务（grpc/rest/websocket × ent/gorm，手写装配或 wire） |
+| [`gow run`](./docs/gow-run.md) | 运行服务与热重载（服务级受影响重启） |
+| [`gow generate`](./docs/gow-generate.md) | 数据库驱动 CRUD 全链生成（DSN/DDL/ent://gorm://，漂移守卫） |
+| [`gow frontend`](./docs/gow-frontend.md) | 前端 CRUD 页面生成（vue-element / vue-vben / react） |
+| [`gow openapi`](./docs/gow-openapi.md) | OpenAPI 3.0 文档生成（为 frontend 供料） |
+| [`gow client`](./docs/gow-client.md) | TS / Dart 客户端 SDK 生成 |
+| [`gow config`](./docs/gow-config.md) | 配置导出到 Consul / Etcd / Nacos |
+| [`gow ent`](./docs/gow-ent.md) | Ent schema 管理与代码生成 |
+| [`gow wire`](./docs/gow-wire.md) | Wire 依赖注入生成（仅 wire 形态服务） |
+| [`gow api`](./docs/gow-api.md) | Protobuf / API 代码生成 |
+| [`gow migrate`](./docs/gow-migrate.md) | ent schema 逆向 DDL 与版本化迁移 |
+| [`gow extract`](./docs/gow-extract.md) | 微服务模块提取（渐进式拆分演进） |
+| [`gow doctor`](./docs/gow-doctor.md) | 环境体检 |
+| [`gow version`](./docs/gow-version.md) | 版本与构建信息 |
 
 ## 桌面客户端 — gowind-uiapp
 
@@ -368,3 +410,15 @@ gow extract admin user -o role --yes
 - 配置导出到 Consul / Etcd / Nacos
 - 桌面 UI 可视化面板（Wails）
 
+## 社区与贡献
+
+- [贡献指南](./CONTRIBUTING.md) —— 多模块开发环境、逐模块验证、golden 回归与提交规范
+- [安全策略](./SECURITY.md) —— 安全漏洞的私下上报流程
+
+---
+
+<div align="center">
+
+**其疾如风。**——《孙子兵法 · 军争篇》
+
+</div>

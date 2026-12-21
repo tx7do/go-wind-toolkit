@@ -12,7 +12,7 @@ GoWind Toolkit 是一个基于 Go + Wails + Vue3 + Ant Design 的桌面端可视
 ## 主要特性
 
 - 支持 MySQL、PostgreSQL、SQLite 连接与表结构解析（Oracle 连接会明确报错，暂不可用）
-- 代码生成的数据源是 MySQL / PostgreSQL 连接串与 DDL 文本，以及 `ent://` / `gorm://` Go 源码目录；SQLite 需先用 `sqlite3 <文件> .schema` 导出 DDL 再导入
+- 代码生成的数据源是 MySQL / PostgreSQL / SQLite 连接（SQLite 直接指向 `.db` 库文件，`sqlite://<路径>` 或裸 `.db` 路径均可）与 DDL 文本，以及 `ent://` / `gorm://` Go 源码目录
 - 一键导入 SQL 或数据库表，自动生成服务端/客户端/前端代码
 - 支持 gRPC、RESTful、前端多种代码生成模板
 - 可视化操作界面，便捷的表结构与服务配置
@@ -21,7 +21,7 @@ GoWind Toolkit 是一个基于 Go + Wails + Vue3 + Ant Design 的桌面端可视
 
 ## 技术栈
 
-- 后端：Go 1.25+、Wails v2
+- 后端：Go 1.26+、Wails v2
 - 前端：Vue 3、TypeScript、Vite、Ant Design Vue、Monaco Editor
 - 依赖管理：Go Modules、pnpm/npm
 
@@ -60,8 +60,8 @@ gowind-uiapp/
 
 ### 先决条件
 
-- Go 1.25 及以上
-- Node.js 16+、pnpm 或 npm
+- Go 1.26 及以上
+- Node.js `^20.19.0 || >=22.12.0`（Vite 7 的要求）、pnpm 或 npm
 - Wails CLI（`go install github.com/wailsapp/wails/v2/cmd/wails@latest`）
 
 ### 安装依赖

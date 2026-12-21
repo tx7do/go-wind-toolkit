@@ -1,10 +1,24 @@
-# GoWind Toolkit
+<div align="center">
 
-**English** | [中文](./README.md)
+<img src="docs/brand/vortex-tile.svg" width="120" alt="GoWind Toolkit" />
 
+# GoWind Toolkit｜风行
 
+**An all-in-one toolkit for the Go-Kratos microservice ecosystem: scaffolding · automated code generation · dev aids · ops tools · CLI & visual desktop client**
+
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go)](https://go.dev/)
+[![Kratos](https://img.shields.io/badge/Kratos-2.x-00ADD8?logo=go&logoColor=white)](https://go-kratos.dev/)
+[![Vue](https://img.shields.io/badge/Vue-3.x-4FC08D?logo=vuedotjs)](https://vuejs.org/)
+[![Wails](https://img.shields.io/badge/Wails-v2-DF6C75)](https://wails.io/)
 [![Last Commit](https://img.shields.io/github/last-commit/tx7do/go-wind-toolkit?style=flat-square)](https://github.com/tx7do/go-wind-toolkit/commits/main)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square)](https://makeapullrequest.com)
+
+**English** | [中文](./README.md) | [日本語](./README.ja-JP.md)
+
+</div>
+
+---
 
 An **all-in-one toolkit** for the Go-Kratos microservice ecosystem, featuring scaffolding, automated code generation, development aids, ops tools, a CLI, and a visual desktop client.
 
@@ -27,6 +41,8 @@ go-wind-toolkit/
 │   ├── main.go
 │   ├── frontend/     # Vue.js frontend
 │   └── internal/     # UI-specific code
+├── protoc-gen-*/      # Independently published protoc plugins (go-http / typescript-http / dart-http / fieldmap / go-redact / wind-errors / common)
+├── docs/              # Per-command deep docs (docs/gow-*.md) & brand assets
 └── README.md
 ```
 
@@ -43,11 +59,37 @@ go-wind-toolkit/
 | Frontend CRUD page generation (`gow frontend`) | ✅ | ✅ |
 | Microservice module extraction (`gow extract`) | ✅ | — |
 | Config export to Consul / Etcd / Nacos (`gow config`) | ✅ | ✅ |
+| Hot-reload service runner (`gow run --watch`) | ✅ | — |
+| Reverse: ent schema → DDL (`gow migrate`) | ✅ | — |
+| OpenAPI document generation (`gow openapi`) | ✅ | — |
+| TS / Dart client SDK generation (`gow client`) | ✅ | — |
 | Visual table configuration & service assignment | — | ✅ |
 | AI-assisted DDL generation & microservice partitioning | — | ✅ |
 | AI code review | — | ✅ |
 | Service start/stop management | — | ✅ |
 | Dev tools (buf/wire/ent) | — | ✅ |
+
+## Command Docs
+
+In-depth docs per command (usage, behavior details, full flags) — written in Chinese:
+
+| Command | Description |
+|:---|:---|
+| [`gow new`](./docs/gow-new.md) | Project scaffolding (built-in/external templates, module rewrite) |
+| [`gow add service`](./docs/gow-add-service.md) | Add a microservice (grpc/rest/websocket × ent/gorm, hand wiring or wire) |
+| [`gow run`](./docs/gow-run.md) | Run services with hot reload (affected-service restart) |
+| [`gow generate`](./docs/gow-generate.md) | Database-driven full-chain CRUD generation (DSN/DDL/ent://gorm://, drift guard) |
+| [`gow frontend`](./docs/gow-frontend.md) | Frontend CRUD page generation (vue-element / vue-vben / react) |
+| [`gow openapi`](./docs/gow-openapi.md) | OpenAPI 3.0 document generation (feeds frontend) |
+| [`gow client`](./docs/gow-client.md) | TS / Dart client SDK generation |
+| [`gow config`](./docs/gow-config.md) | Config export to Consul / Etcd / Nacos |
+| [`gow ent`](./docs/gow-ent.md) | Ent schema management & code generation |
+| [`gow wire`](./docs/gow-wire.md) | Wire DI generation (wire-shaped services only) |
+| [`gow api`](./docs/gow-api.md) | Protobuf / API code generation |
+| [`gow migrate`](./docs/gow-migrate.md) | ent schema → DDL dump & versioned migrations |
+| [`gow extract`](./docs/gow-extract.md) | Microservice module extraction (gradual splitting) |
+| [`gow doctor`](./docs/gow-doctor.md) | Environment check |
+| [`gow version`](./docs/gow-version.md) | Version & build info |
 
 ## Desktop Client — gowind-uiapp
 
@@ -375,3 +417,16 @@ skips the prompt for scripts.
 - Gradual microservice splitting and evolution (module extraction)
 - Config export to Consul / Etcd / Nacos
 - Desktop UI visual panel (Wails)
+
+## Community & Contributing
+
+- [Contributing Guide](./CONTRIBUTING.md) —— multi-module dev environment, per-module verification, golden-file regressions and commit conventions (Chinese)
+- [Security Policy](./SECURITY.md) —— how to report security vulnerabilities privately (Chinese)
+
+---
+
+<div align="center">
+
+**"Swift as the wind."** — Sun Tzu, *The Art of War* (「其疾如风」)
+
+</div>
