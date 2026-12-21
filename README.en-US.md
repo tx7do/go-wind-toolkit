@@ -95,6 +95,8 @@ In-depth docs per command (usage, behavior details, full flags) — written in C
 
 A cross-platform desktop application built with [Wails](https://wails.io/) (Go + Vue 3), providing visual all-in-one tooling for Go-Kratos microservice development.
 
+> 👉 New here? Start with the [hands-on tutorial](./gowind-uiapp/docs/tutorial.md) (Chinese): from a single table to a full front- and back-end.
+
 ### Backend Code Generation
 
 Complete the full-flow generation from database schema to complete microservice code through a wizard-style interface. Supports four schema import methods: direct database connection (MySQL, PostgreSQL), SQL file, remote URL, and online editor. Assign each table to its microservice, configure proto package strategy (per-table / by-service / custom), select ORM type (Ent / GORM), and generate gRPC or REST service code with one click, automatically running post-processing (`go mod tidy` → `buf generate` → `ent generate` → `wire generate`).

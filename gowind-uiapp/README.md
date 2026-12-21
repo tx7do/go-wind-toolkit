@@ -9,6 +9,8 @@ GoWind Toolkit 是一个基于 Go + Wails + Vue3 + Ant Design 的桌面端可视
 
 本项目通过现代前后端分离架构，结合 Wails 框架实现跨平台桌面应用，前端采用 Vue3 + TypeScript + Ant Design Vue，后端基于 Go 实现数据库连接、表结构解析、代码生成等核心能力。
 
+> 👉 新手请先看[上手教程](./docs/tutorial.md)：从一张表到完整前后端的端到端走线。
+
 ## 主要特性
 
 - 支持 MySQL、PostgreSQL、SQLite 连接与表结构解析（Oracle 连接会明确报错，暂不可用）
