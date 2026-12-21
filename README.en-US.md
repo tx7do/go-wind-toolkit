@@ -4,7 +4,7 @@
 
 # GoWind Toolkit｜风行
 
-**An all-in-one toolkit for the Go-Kratos microservice ecosystem: scaffolding · automated code generation · dev aids · ops tools · CLI & visual desktop client**
+**An all-in-one toolkit for the GoWind microservice ecosystem: scaffolding · automated code generation · dev aids · ops tools · CLI & visual desktop client**
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go)](https://go.dev/)
@@ -20,7 +20,7 @@
 
 ---
 
-An **all-in-one toolkit** for the Go-Kratos microservice ecosystem, featuring scaffolding, automated code generation, development aids, ops tools, a CLI, and a visual desktop client.
+An **all-in-one toolkit** for the GoWind microservice ecosystem, featuring scaffolding, automated code generation, development aids, ops tools, a CLI, and a visual desktop client.
 
 ## Project Structure
 
@@ -93,7 +93,7 @@ In-depth docs per command (usage, behavior details, full flags) — written in C
 
 ## Desktop Client — gowind-uiapp
 
-A cross-platform desktop application built with [Wails](https://wails.io/) (Go + Vue 3), providing visual all-in-one tooling for Go-Kratos microservice development.
+A cross-platform desktop application built with [Wails](https://wails.io/) (Go + Vue 3), providing visual all-in-one tooling for GoWind microservice development.
 
 > 👉 New here? Start with the [hands-on tutorial](./gowind-uiapp/docs/tutorial.md) (Chinese): from a single table to a full front- and back-end.
 

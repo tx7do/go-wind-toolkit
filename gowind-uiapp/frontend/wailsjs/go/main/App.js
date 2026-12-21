@@ -205,6 +205,7 @@ export function SetAIConfig(arg1) {
 export function SetDBConfig(arg1) {
   return window['go']['main']['App']['SetDBConfig'](arg1);
 }
+
 export function SetGenerateTests(arg1) {
   return window['go']['main']['App']['SetGenerateTests'](arg1);
 }

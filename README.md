@@ -4,7 +4,7 @@
 
 # GoWind Toolkit｜风行
 
-**面向 Go-Kratos 微服务生态的一站式全能工具集：脚手架 · 自动化代码生成 · 开发辅助 · 运维工具 · CLI 与可视化桌面客户端**
+**面向 GoWind 微服务生态的一站式全能工具集：脚手架 · 自动化代码生成 · 开发辅助 · 运维工具 · CLI 与可视化桌面客户端**
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go)](https://go.dev/)
@@ -20,7 +20,7 @@
 
 ---
 
-一个为 Go-Kratos 微服务生态打造的**一站式全能工具集**，包含脚手架、自动化代码生成、开发辅助、运维工具、命令行与可视化桌面客户端。
+一个为 GoWind 微服务生态打造的**一站式全能工具集**，包含脚手架、自动化代码生成、开发辅助、运维工具、命令行与可视化桌面客户端。
 
 ## 项目结构
 
@@ -93,7 +93,7 @@ go-wind-toolkit/
 
 ## 桌面客户端 — gowind-uiapp
 
-基于 [Wails](https://wails.io/) (Go + Vue 3) 构建的跨平台桌面应用，为 Go-Kratos 微服务开发提供可视化的全方位工具支持。
+基于 [Wails](https://wails.io/) (Go + Vue 3) 构建的跨平台桌面应用，为 GoWind 微服务开发提供可视化的全方位工具支持。
 
 > 👉 新手请先看[上手教程](./gowind-uiapp/docs/tutorial.md)：从一张表到完整前后端的端到端走线。
 
