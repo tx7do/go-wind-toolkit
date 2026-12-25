@@ -11,10 +11,10 @@
 
 ## 报告漏洞
 
-**请勿通过公开 Issue 报告安全漏洞。**请通过以下任一方式私下联系：
+**请勿通过公开 Issue 报告安全漏洞。****首选通过邮件上报**：
 
-- **邮件**：<yanglinbo@gmail.com>，主题注明 `[go-wind-toolkit security]`
-- **微信个人号**：`yang_lin_bo`（备注：`go-wind-toolkit security`）
+- **邮件（首选）**：<yanglinbo@gmail.com>，主题注明 `[go-wind-toolkit security]`
+- **微信个人号（备选）**：`yang_lin_bo`（备注：`go-wind-toolkit security`）
 
 上报时请尽量包含：
 
