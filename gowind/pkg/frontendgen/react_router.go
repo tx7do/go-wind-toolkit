@@ -35,6 +35,18 @@ func reactInferIcon(modelName string) string {
 	return "lucide:file"
 }
 
+// reactStringList 以 react 宿主 prettier 风格（单引号）输出字符串数组字面量，
+// 如 ['sys:platform_admin', 'sys:tenant_manager']。authority 与 element / vben 端
+// 一样落成生效的 meta.authority——@go-wind/admin-react 的路由过滤只读这个键，
+// 注释掉的 permission 不会被任何代码消费。
+func reactStringList(items []string) string {
+	quoted := make([]string, 0, len(items))
+	for _, item := range items {
+		quoted = append(quoted, "'"+strings.ReplaceAll(item, "'", "\\'")+"'")
+	}
+	return "[" + strings.Join(quoted, ", ") + "]"
+}
+
 // reactRouterCode 生成 router/modules/*.tsx（createLazyRoute + AppRouteObject 风格）
 func reactRouterCode(services []*ParsedService, moduleConfig RouterModuleConfig) string {
 	moduleKey := moduleConfig.ModuleKey
@@ -58,7 +70,7 @@ func reactRouterCode(services []*ParsedService, moduleConfig RouterModuleConfig)
 		icon := reactInferIcon(service.ModelName)
 		routeAuthority := ""
 		if len(moduleConfig.Authority) > 0 {
-			routeAuthority = "\n          // permission: '" + moduleConfig.Authority[0] + "',"
+			routeAuthority = "\n          authority: " + reactStringList(moduleConfig.Authority) + ","
 		}
 
 		children = append(children, `      {
@@ -85,7 +97,7 @@ func reactRouterCode(services []*ParsedService, moduleConfig RouterModuleConfig)
 	}
 	parentAuthority := ""
 	if len(moduleConfig.Authority) > 0 {
-		parentAuthority = "\n      // permission: '" + moduleConfig.Authority[0] + "',"
+		parentAuthority = "\n      authority: " + reactStringList(moduleConfig.Authority) + ","
 	}
 
 	var sb strings.Builder
