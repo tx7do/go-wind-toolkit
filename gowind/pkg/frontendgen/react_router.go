@@ -101,8 +101,10 @@ func reactRouterCode(services []*ParsedService, moduleConfig RouterModuleConfig)
 	}
 
 	var sb strings.Builder
-	sb.WriteString(`import type { AppRouteObject } from '@/core/router/types';
-import { createLazyRoute } from '@/core/router';
+	// 机制层已抽包（go-wind-admin 三端 2026-11-15 起）：宿主的 AppRouteObject /
+	// createLazyRoute 在 @go-wind/admin-react，宿主里的 @/core/router 已不存在。
+	sb.WriteString(`import type { AppRouteObject } from '@go-wind/admin-react';
+import { createLazyRoute } from '@go-wind/admin-react';
 
 /**
  * ` + moduleConfig.ModuleDisplayName + `路由配置
